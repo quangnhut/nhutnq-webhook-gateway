@@ -12,6 +12,7 @@
         "php": "^8.3",
         "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.17",
+        "laravel/horizon": "^5.52",
         "laravel/tinker": "^3.0",
         "livewire/blaze": "^1.0",
         "livewire/flux": "^2.13.1",
