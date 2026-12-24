@@ -56,13 +56,13 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 0 — Project setup
 **Goal:** an empty app with tooling, CI and the agent rules in place.
 
-- [ ] `laravel new webhook-gateway`, install Sail with `pgsql,redis,mailpit`
-- [ ] Install Horizon, Pest, Larastan, Pint, Laravel Boost (`boost:install` for Claude Code)
-- [ ] Add composer scripts: `test`, `pint`, `phpstan`
-- [ ] `config/gateway.php` with: `max_body_bytes` (1 MB), `retry_schedule` (`[30, 120, 600, 3600, 21600, 86400]` seconds), `retry_jitter` (0.2), `response_snippet_bytes` (4096), `retention_days` (30), `circuit_breaker_threshold` (20)
-- [ ] GitHub Actions: Postgres + Redis services, runs Pint, Larastan, Pest
-- [ ] Copy `SafeUrl` guard and its tests from the uptime project into `app/Support/SafeUrl.php`
-- [ ] Teams, auth (starter kit), team switching
+- [x] `laravel new webhook-gateway`, install Sail with `pgsql,redis,mailpit`
+- [x] Install Horizon, Pest, Larastan, Pint, Laravel Boost (`boost:install` for Claude Code)
+- [x] Add composer scripts: `test`, `pint`, `phpstan`
+- [x] `config/gateway.php` with: `max_body_bytes` (1 MB), `retry_schedule` (`[30, 120, 600, 3600, 21600, 86400]` seconds), `retry_jitter` (0.2), `response_snippet_bytes` (4096), `retention_days` (30), `circuit_breaker_threshold` (20)
+- [x] GitHub Actions: Postgres + Redis services, runs Pint, Larastan, Pest
+- [x] Copy `SafeUrl` guard and its tests from the uptime project into `app/Support/SafeUrl.php`
+- [x] Teams, auth (starter kit), team switching
 
 **Done when:** CI is green and `sail test` passes.
 **Checkpoint:** stop and report.
