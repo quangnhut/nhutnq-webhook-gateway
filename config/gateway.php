@@ -1,0 +1,23 @@
+<?php
+
+return [
+
+    // Largest webhook body the ingest endpoint accepts (1 MB).
+    'max_body_bytes' => 1_048_576,
+
+    // Seconds to wait before each retry of a failed delivery.
+    'retry_schedule' => [30, 120, 600, 3600, 21600, 86400],
+
+    // Each retry delay is moved up or down by up to this fraction (±20 %).
+    'retry_jitter' => 0.2,
+
+    // How much of a destination's response body each attempt keeps.
+    'response_snippet_bytes' => 4096,
+
+    // Days to keep events, deliveries and attempts.
+    'retention_days' => 30,
+
+    // Consecutive failures that open a destination's circuit breaker.
+    'circuit_breaker_threshold' => 20,
+
+];
