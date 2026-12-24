@@ -59,10 +59,6 @@
         "pint": [
             "pint --parallel"
         ],
-        "ci:check": [
-            "Composer\\Config::disableProcessTimeout",
-            "@test"
-        ],
         "phpstan": [
             "phpstan analyse --memory-limit=1G"
         ],
