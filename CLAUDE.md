@@ -13,6 +13,14 @@ replay any event. The full plan is in `docs/ROADMAP.md`.
 
 All commands run through Sail: `./vendor/bin/sail artisan ...`, `./vendor/bin/sail test`.
 
+**On this Windows setup the `sail` script does not run** (Git Bash is refused and WSL has no
+Linux distro). Wherever this file or the Boost guidelines below say `./vendor/bin/sail <command>`,
+use `docker compose exec -T -u sail laravel.test <command>` instead, for example
+`docker compose exec -T -u sail laravel.test php artisan test` or
+`docker compose exec -T -u sail laravel.test composer phpstan`.
+Start the services with `docker compose up -d`. Run `npm` directly on the host.
+From Git Bash, set `MSYS_NO_PATHCONV=1` so container paths like `/var/www/html` are not rewritten.
+
 ## How to work
 1. Work on ONE phase at a time, as named in the prompt. Do not start the next phase.
 2. Before coding, read the phase in `docs/ROADMAP.md` and write a short plan, with a check for each step:
