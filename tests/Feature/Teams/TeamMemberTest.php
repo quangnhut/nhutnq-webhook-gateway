@@ -52,6 +52,46 @@ class TeamMemberTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_team_member_cannot_be_given_the_owner_role(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $team = Team::factory()->create();
+
+        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+
+        $this->actingAs($owner);
+
+        Livewire::test('pages::teams.edit', ['team' => $team])
+            ->call('updateMember', $member->id, TeamRole::Owner->value)
+            ->assertHasErrors(['role']);
+
+        $this->assertEquals(
+            TeamRole::Member->value,
+            $team->members()->where('user_id', $member->id)->first()->pivot->role->value,
+        );
+    }
+
+    public function test_team_owner_role_cannot_be_changed(): void
+    {
+        $owner = User::factory()->create();
+        $team = Team::factory()->create();
+
+        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+
+        $this->actingAs($owner);
+
+        Livewire::test('pages::teams.edit', ['team' => $team])
+            ->call('updateMember', $owner->id, TeamRole::Member->value)
+            ->assertForbidden();
+
+        $this->assertEquals(
+            TeamRole::Owner->value,
+            $team->members()->where('user_id', $owner->id)->first()->pivot->role->value,
+        );
+    }
+
     public function test_team_member_can_be_removed_by_owner(): void
     {
         $owner = User::factory()->create();
