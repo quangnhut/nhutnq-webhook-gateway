@@ -13,3 +13,5 @@ Schedule::call(function () {
 Schedule::command('deliveries:sweep')->everyMinute()->withoutOverlapping();
 
 Schedule::command('destinations:probe')->everyFiveMinutes()->withoutOverlapping();
+
+Schedule::command('retention:prune')->daily()->withoutOverlapping();
