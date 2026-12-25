@@ -216,3 +216,37 @@ test('a member cannot rotate the signing secret', function () {
 
     expect($destination->fresh()->signing_secret)->toBe($oldSecret);
 });
+
+test('a destination url must point to a public address', function (string $url) {
+    $this->fakeDns(['internal.example.com' => ['10.0.0.5'], 'mixed.example.com' => ['93.184.215.14', '127.0.0.1'], 'nowhere.example.com' => []]);
+    inTeam($this->team);
+
+    Livewire::actingAs($this->owner)->test('pages::destinations.create')
+        ->set('form.name', 'Internal')
+        ->set('form.url', $url)
+        ->call('save')
+        ->assertHasErrors(['form.url']);
+
+    expect(Destination::count())->toBe(0);
+})->with([
+    'loopback' => 'http://127.0.0.1/hook',
+    'cloud metadata' => 'http://169.254.169.254/latest/meta-data',
+    'file' => 'file:///etc/passwd',
+    'localhost' => 'http://localhost:8080/hook',
+    'name resolving to a private address' => 'https://internal.example.com/hook',
+    'name resolving to one private address among public ones' => 'https://mixed.example.com/hook',
+    'name that does not resolve' => 'https://nowhere.example.com/hook',
+    'credentials in the url' => 'https://user:secret@example.com/hook',
+]);
+
+test('a destination url cannot be changed to a private address', function () {
+    $destination = Destination::factory()->for($this->team)->create(['url' => 'https://example.com/hook']);
+    inTeam($this->team);
+
+    Livewire::actingAs($this->owner)->test('pages::destinations.show', ['destination' => $destination])
+        ->set('form.url', 'http://169.254.169.254/latest/meta-data')
+        ->call('save')
+        ->assertHasErrors(['form.url']);
+
+    expect($destination->fresh()->url)->toBe('https://example.com/hook');
+});

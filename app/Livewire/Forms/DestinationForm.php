@@ -4,6 +4,7 @@ namespace App\Livewire\Forms;
 
 use App\Enums\HttpMethod;
 use App\Models\Destination;
+use App\Rules\PublicUrl;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
 
@@ -100,7 +101,7 @@ class DestinationForm extends Form
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'url' => ['required', 'string', 'max:2048', 'url:http,https'],
+            'url' => ['bail', 'required', 'string', 'max:2048', 'url:http,https', new PublicUrl],
             'http_method' => ['required', Rule::enum(HttpMethod::class)],
             'timeout_seconds' => ['required', 'integer', 'between:1,30'],
             'max_attempts' => ['required', 'integer', 'between:1,'.(count(config('gateway.retry_schedule')) + 1)],
