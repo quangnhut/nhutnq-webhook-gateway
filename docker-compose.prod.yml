@@ -1,0 +1,142 @@
+# Production stack. Copy .env.production.example to .env.production, fill it in, then:
+#   docker compose -f docker-compose.prod.yml up -d --build
+# Every app service runs the same image; migrations run once, before the others start.
+
+x-app: &app
+  build:
+    context: .
+    args:
+      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+      VITE_REVERB_HOST: ${REVERB_HOST:-}
+      VITE_REVERB_PORT: ${REVERB_PORT:-443}
+      VITE_REVERB_SCHEME: ${REVERB_SCHEME:-https}
+  image: webhook-gateway:latest
+  restart: unless-stopped
+  env_file: .env.production
+  environment:
+    APP_ENV: ${APP_ENV:-production}
+    DB_CONNECTION: pgsql
+    DB_HOST: pgsql
+    REDIS_HOST: redis
+    MONGODB_URI: mongodb://mongo:27017
+    QUEUE_CONNECTION: redis
+    CACHE_STORE: redis
+    SESSION_DRIVER: redis
+    BROADCAST_CONNECTION: reverb
+    LOG_CHANNEL: stderr
+    LOG_STDERR_FORMATTER: Monolog\Formatter\JsonFormatter
+    PULSE_INGEST_DRIVER: redis
+  volumes:
+    - storage:/app/storage/app
+  # The base image checks the web server; only the app service runs one, and it checks /up instead.
+  healthcheck:
+    disable: true
+  depends_on: &app-depends
+    pgsql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    mongo:
+      condition: service_healthy
+
+services:
+  migrate:
+    <<: *app
+    restart: 'no'
+    command: ['php', 'artisan', 'migrate', '--force', '--no-interaction']
+
+  app:
+    <<: *app
+    ports:
+      - '${APP_PORT:-8000}:8000'
+    depends_on:
+      <<: *app-depends
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:8000/up']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  horizon:
+    <<: *app
+    command: ['php', 'artisan', 'horizon']
+    stop_grace_period: 60s
+    depends_on:
+      <<: *app-depends
+      migrate:
+        condition: service_completed_successfully
+
+  scheduler:
+    <<: *app
+    command: ['php', 'artisan', 'schedule:work']
+    depends_on:
+      <<: *app-depends
+      migrate:
+        condition: service_completed_successfully
+
+  reverb:
+    <<: *app
+    command: ['php', 'artisan', 'reverb:start', '--host=0.0.0.0', '--port=8080']
+    ports:
+      - '${FORWARD_REVERB_PORT:-8080}:8080'
+
+  # Moves Pulse entries from Redis to the database, so requests only push to Redis.
+  pulse-worker:
+    <<: *app
+    command: ['php', 'artisan', 'pulse:work']
+    depends_on:
+      <<: *app-depends
+      migrate:
+        condition: service_completed_successfully
+
+  # Records server and queue figures for Pulse every few seconds.
+  pulse-check:
+    <<: *app
+    command: ['php', 'artisan', 'pulse:check']
+    depends_on:
+      <<: *app-depends
+      migrate:
+        condition: service_completed_successfully
+
+  pgsql:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-gateway}
+      POSTGRES_USER: ${DB_USERNAME:-gateway}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - pgsql:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-q', '-d', '${DB_DATABASE:-gateway}', '-U', '${DB_USERNAME:-gateway}']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - mongo:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'db.runCommand({ ping: 1 })']
+      interval: 5s
+      retries: 10
+
+volumes:
+  storage:
+  pgsql:
+  redis:
+  mongo:
