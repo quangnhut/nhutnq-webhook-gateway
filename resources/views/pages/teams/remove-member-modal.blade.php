@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
 use Flux\Flux;
@@ -38,9 +39,13 @@ new class extends Component {
             $this->memberName = $user->name;
         }
 
-        $this->team->memberships()
+        $membership = $this->team->memberships()
             ->where('user_id', $user->id)
-            ->delete();
+            ->firstOrFail();
+
+        abort_if($membership->role === TeamRole::Owner, 403);
+
+        $membership->delete();
 
         if ($user->isCurrentTeam($this->team)) {
             $user->switchTeam($user->personalTeam());
