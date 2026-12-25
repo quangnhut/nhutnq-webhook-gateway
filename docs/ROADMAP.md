@@ -158,17 +158,17 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 4 — Retries, dead letters and protecting destinations
 **Goal:** failures are retried sensibly and one broken endpoint cannot hurt the system.
 
-- [ ] Retry rules:
+- [x] Retry rules:
   - Retry: connection errors, timeouts, 408, 429, 5xx
   - Do not retry: other 4xx → `failed` immediately
   - 429 or 503 with `Retry-After` → use that delay if it is longer than the scheduled one (cap at 24 h)
-- [ ] Backoff from `config('gateway.retry_schedule')` with ±20 % jitter; stop after the destination's `max_attempts` → `failed`
-- [ ] Set `next_attempt_at` and status `retry_scheduled`, and dispatch the job with a delay
-- [ ] Safety-net command `deliveries:sweep` scheduled every minute: dispatch deliveries that are `retry_scheduled` and overdue by more than 2 minutes, and reset `in_flight` deliveries stuck longer than timeout + 5 minutes. This keeps retries alive if Redis loses jobs.
-- [ ] Per-destination rate limit with `RateLimiter` / Redis: if over the limit, release the job with a short delay (does not count as an attempt)
-- [ ] Circuit breaker: after `circuit_breaker_threshold` consecutive failures, set the destination to `circuit_open`. New deliveries stay `pending`. Every 5 minutes, send one probe delivery; a success closes the circuit and releases the waiting deliveries gradually.
-- [ ] Separate Horizon queues: `ingest-routing` (high priority), `deliveries`, `replays` (low priority)
-- [ ] Email the team when a destination's circuit opens and when it closes (one email each, not one per failure)
+- [x] Backoff from `config('gateway.retry_schedule')` with ±20 % jitter; stop after the destination's `max_attempts` → `failed`
+- [x] Set `next_attempt_at` and status `retry_scheduled`, and dispatch the job with a delay
+- [x] Safety-net command `deliveries:sweep` scheduled every minute: dispatch deliveries that are `retry_scheduled` and overdue by more than 2 minutes, and reset `in_flight` deliveries stuck longer than timeout + 5 minutes. This keeps retries alive if Redis loses jobs.
+- [x] Per-destination rate limit with `RateLimiter` / Redis: if over the limit, release the job with a short delay (does not count as an attempt)
+- [x] Circuit breaker: after `circuit_breaker_threshold` consecutive failures, set the destination to `circuit_open`. New deliveries stay `pending`. Every 5 minutes, send one probe delivery; a success closes the circuit and releases the waiting deliveries gradually.
+- [x] Separate Horizon queues: `ingest-routing` (high priority), `deliveries`, `replays` (low priority)
+- [x] Email the team when a destination's circuit opens and when it closes (one email each, not one per failure)
 
 **Tests** (use `$this->travel()` for time)
 - 500, 500, 200 → three attempts, `succeeded`
