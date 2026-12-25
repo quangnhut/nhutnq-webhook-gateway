@@ -19,4 +19,9 @@ class HmacSha256Verifier implements WebhookVerifier
 
         return hash_equals(hash_hmac('sha256', $body, $secret), strtolower(trim($signature)));
     }
+
+    public function sign(string $body, ?string $secret): array
+    {
+        return $secret === null ? [] : ['X-Signature' => hash_hmac('sha256', $body, $secret)];
+    }
 }

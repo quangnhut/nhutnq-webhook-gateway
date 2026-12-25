@@ -49,4 +49,15 @@ class StripeVerifier implements WebhookVerifier
 
         return false;
     }
+
+    public function sign(string $body, ?string $secret): array
+    {
+        if ($secret === null) {
+            return [];
+        }
+
+        $timestamp = now()->getTimestamp();
+
+        return ['Stripe-Signature' => 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, $secret)];
+    }
 }

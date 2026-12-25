@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Sources\RotateIngestToken;
+use App\Actions\Sources\SendTestEvent;
 use App\Enums\SourceVerifier;
 use App\Livewire\Forms\SourceForm;
 use App\Models\Source;
@@ -42,6 +43,27 @@ new class extends Component {
         $this->dispatch('close-modal', name: 'rotate-token');
 
         Flux::toast(variant: 'success', text: __('Ingest URL changed. Update it at your provider.'));
+    }
+
+    public function sendTestEvent(SendTestEvent $sendTestEvent): void
+    {
+        Gate::authorize('update', $this->source);
+
+        $result = $sendTestEvent->handle($this->source);
+
+        if ($result->eventId === null) {
+            Flux::toast(variant: 'danger', text: match ($result->status) {
+                401 => __('The test event failed the signature check. Set the verifier secret and try again.'),
+                404 => __('This source is inactive. Activate it to send a test event.'),
+                default => __('The test event was rejected.'),
+            });
+
+            return;
+        }
+
+        Flux::toast(variant: 'success', text: __('Test event received.'));
+
+        $this->redirectRoute('events.show', ['event' => $result->eventId], navigate: true);
     }
 
     public function delete(): void
@@ -93,6 +115,13 @@ new class extends Component {
             </flux:modal>
         @endcan
     </div>
+
+    @can('update', $source)
+        <div class="space-y-2">
+            <flux:button size="sm" icon="paper-airplane" wire:click="sendTestEvent" data-test="send-test-event-button">{{ __('Send test event') }}</flux:button>
+            <flux:text class="text-sm">{{ __('Posts a sample JSON payload, signed like the provider would sign it, and routes it to this source\'s connections.') }}</flux:text>
+        </div>
+    @endcan
 
     <flux:separator />
 

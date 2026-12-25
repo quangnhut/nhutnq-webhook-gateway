@@ -19,4 +19,9 @@ class GithubVerifier implements WebhookVerifier
 
         return hash_equals('sha256='.hash_hmac('sha256', $body, $secret), trim($signature));
     }
+
+    public function sign(string $body, ?string $secret): array
+    {
+        return $secret === null ? [] : ['X-Hub-Signature-256' => 'sha256='.hash_hmac('sha256', $body, $secret)];
+    }
 }

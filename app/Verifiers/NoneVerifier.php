@@ -13,4 +13,9 @@ class NoneVerifier implements WebhookVerifier
     {
         return true;
     }
+
+    public function sign(string $body, ?string $secret): array
+    {
+        return [];
+    }
 }
