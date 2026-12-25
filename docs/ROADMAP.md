@@ -125,14 +125,14 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 3 — Routing and delivery
 **Goal:** each event reaches every matching destination once.
 
-- [ ] `RouteEvent` job → `RouteEventAction`: for each active connection of the source, check the filter, then create one `pending` delivery and dispatch `DeliverWebhook`
-- [ ] Filters: a small JSON rule format evaluated against the decoded JSON body and headers, e.g.
+- [x] `RouteEvent` job → `RouteEventAction`: for each active connection of the source, check the filter, then create one `pending` delivery and dispatch `DeliverWebhook`
+- [x] Filters: a small JSON rule format evaluated against the decoded JSON body and headers, e.g.
   ```json
   {"all": [{"path": "body.type", "op": "eq", "value": "invoice.paid"},
            {"path": "headers.x-env", "op": "in", "value": ["prod"]}]}
   ```
   Operators: `eq`, `neq`, `in`, `exists`, `starts_with`. Support `all` and `any`. Non-JSON bodies only match header rules.
-- [ ] `DeliverWebhook` job → `AttemptDelivery` action:
+- [x] `DeliverWebhook` job → `AttemptDelivery` action:
   1. Lock the delivery row (`lockForUpdate`). Continue only if status is `pending` or `retry_scheduled`. Set `in_flight`.
   2. Build the request: original body, original `Content-Type`, the destination's custom headers, and signing headers following the Standard Webhooks spec:
      - `webhook-id`: the delivery's event id (stays the same on retries, so receivers can dedupe)
@@ -142,7 +142,7 @@ any non-final state ──▶ cancelled (by user)
   3. Send with the destination timeout, no automatic redirects.
   4. Save a `delivery_attempts` row (body snippet capped at 4 KB, secrets removed from headers).
   5. 2xx → `succeeded`. Otherwise go to the retry logic (Phase 4; for now mark `failed`).
-- [ ] Add a dev-only route `/dev/echo/{status}` that returns the given status code after an optional `?sleep=` delay, for manual testing
+- [x] Add a dev-only route `/dev/echo/{status}` that returns the given status code after an optional `?sleep=` delay, for manual testing
 
 **Tests**
 - One event + two matching connections → two deliveries
