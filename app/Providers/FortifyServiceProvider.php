@@ -11,6 +11,7 @@ use App\Http\Responses\RegisterResponse;
 use App\Http\Responses\TwoFactorLoginResponse;
 use App\Http\Responses\VerifyEmailResponse;
 use App\Models\TeamInvitation;
+use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -50,6 +51,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureViews();
         $this->configureRateLimiting();
         $this->configurePasswordConfirmation();
+        $this->configureEmailVerification();
     }
 
     /**
@@ -59,6 +61,16 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Livewire::addPersistentMiddleware([
             RequirePassword::class,
+        ]);
+    }
+
+    /**
+     * Require a verified email address for Livewire requests from pages that require one.
+     */
+    private function configureEmailVerification(): void
+    {
+        Livewire::addPersistentMiddleware([
+            EnsureEmailIsVerified::class,
         ]);
     }
 

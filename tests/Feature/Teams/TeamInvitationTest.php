@@ -104,6 +104,44 @@ class TeamInvitationTest extends TestCase
         ]);
     }
 
+    public function test_team_invitations_cannot_be_accepted_by_unverified_users_through_livewire_requests(): void
+    {
+        $owner = User::factory()->create();
+        $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
+        $team = Team::factory()->create();
+
+        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+
+        $invitation = TeamInvitation::factory()->create([
+            'team_id' => $team->id,
+            'email' => 'invited@example.com',
+            'role' => TeamRole::Member,
+            'invited_by' => $owner->id,
+        ]);
+
+        $html = $this->actingAs($invitedUser)
+            ->get(route('dashboard', ['current_team' => $invitedUser->currentTeam]))
+            ->getContent();
+
+        preg_match_all('/wire:snapshot="([^"]+)"/', $html, $matches);
+        $snapshot = collect($matches[1])
+            ->map(fn (string $attribute) => htmlspecialchars_decode($attribute, ENT_QUOTES))
+            ->first(fn (string $json) => json_decode($json, true)['memo']['name'] === 'pages::teams.pending-invitations-modal');
+
+        $invitedUser->forceFill(['email_verified_at' => null])->save();
+
+        $this->postJson(route('default-livewire.update'), [
+            'components' => [[
+                'snapshot' => $snapshot,
+                'updates' => [],
+                'calls' => [['path' => '', 'method' => 'acceptInvitation', 'params' => [$invitation->code]]],
+            ]],
+        ], ['X-Livewire' => '1'])->assertForbidden();
+
+        $this->assertNull($invitation->fresh()->accepted_at);
+        $this->assertFalse($invitedUser->fresh()->belongsToTeam($team));
+    }
+
     public function test_team_invitations_can_be_accepted(): void
     {
         $owner = User::factory()->create();
