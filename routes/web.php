@@ -25,6 +25,8 @@ Route::prefix('{current_team}')
         Route::livewire('events/{event}', 'pages::events.show')->name('events.show');
 
         Route::livewire('deliveries', 'pages::deliveries.index')->name('deliveries.index');
+
+        Route::livewire('api-tokens', 'pages::api-tokens.index')->name('api-tokens.index');
     });
 
 require __DIR__.'/settings.php';

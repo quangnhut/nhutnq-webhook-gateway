@@ -32,6 +32,11 @@
                     <flux:sidebar.item icon="queue-list" :href="route('deliveries.index')" :current="request()->routeIs('deliveries.*')" wire:navigate>
                         {{ __('Deliveries') }}
                     </flux:sidebar.item>
+                    @if (auth()->user()->currentTeam && Gate::allows('manage', [App\Models\PersonalAccessToken::class, auth()->user()->currentTeam]))
+                        <flux:sidebar.item icon="key" :href="route('api-tokens.index')" :current="request()->routeIs('api-tokens.*')" wire:navigate>
+                            {{ __('API tokens') }}
+                        </flux:sidebar.item>
+                    @endif
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 
