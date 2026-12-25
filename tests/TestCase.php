@@ -4,6 +4,7 @@ namespace Tests;
 
 use App\Support\DnsResolver;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Http;
 use Laravel\Fortify\Features;
 
 abstract class TestCase extends BaseTestCase
@@ -12,6 +13,8 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // No test may reach the network: an HTTP call without a matching Http::fake() fails the test.
+        Http::preventStrayRequests();
         $this->fakeDns();
     }
 
