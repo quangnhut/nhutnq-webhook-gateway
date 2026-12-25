@@ -50,7 +50,7 @@ class Source extends Model
      */
     public function ingestUrl(): string
     {
-        return url('/in/'.$this->ingest_token);
+        return route('ingest', ['token' => $this->ingest_token]);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\RawBytes;
 use App\Concerns\BelongsToTeam;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -67,6 +68,7 @@ class Event extends Model
     {
         return [
             'headers' => 'array',
+            'body' => RawBytes::class,
             'received_at' => 'datetime',
         ];
     }
