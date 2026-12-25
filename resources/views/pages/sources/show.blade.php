@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Sources\RotateIngestToken;
 use App\Enums\SourceVerifier;
 use App\Livewire\Forms\SourceForm;
 use App\Models\Source;
@@ -31,6 +32,17 @@ new class extends Component {
         Flux::toast(variant: 'success', text: __('Source saved.'));
     }
 
+    public function rotateToken(RotateIngestToken $rotateIngestToken): void
+    {
+        Gate::authorize('update', $this->source);
+
+        $rotateIngestToken->handle($this->source);
+
+        $this->dispatch('close-modal', name: 'rotate-token');
+
+        Flux::toast(variant: 'success', text: __('Ingest URL changed. Update it at your provider.'));
+    }
+
     public function delete(): void
     {
         Gate::authorize('delete', $this->source);
@@ -56,6 +68,32 @@ new class extends Component {
 
 <section class="w-full max-w-xl space-y-6">
     <flux:heading size="xl" level="1">{{ $source->name }}</flux:heading>
+
+    <div class="space-y-2">
+        <flux:input :value="$source->ingestUrl()" :label="__('Ingest URL')" readonly copyable data-test="ingest-url" />
+        <flux:text class="text-sm">{{ __('Anyone with this URL can send events to this source. Keep it secret.') }}</flux:text>
+
+        @can('update', $source)
+            <flux:modal.trigger name="rotate-token">
+                <flux:button size="sm" icon="arrow-path" data-test="rotate-token-button">{{ __('Rotate token') }}</flux:button>
+            </flux:modal.trigger>
+
+            <flux:modal name="rotate-token" class="max-w-md">
+                <div class="space-y-6">
+                    <flux:heading size="lg">{{ __('Rotate the ingest token?') }}</flux:heading>
+                    <flux:text>{{ __('The current URL stops working immediately. Webhooks sent to it are rejected until you update the provider.') }}</flux:text>
+                    <div class="flex justify-end gap-2">
+                        <flux:modal.close>
+                            <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
+                        </flux:modal.close>
+                        <flux:button variant="primary" wire:click="rotateToken" data-test="confirm-rotate-token-button">{{ __('Rotate') }}</flux:button>
+                    </div>
+                </div>
+            </flux:modal>
+        @endcan
+    </div>
+
+    <flux:separator />
 
     @can('update', $source)
         <form wire:submit="save" class="space-y-6">

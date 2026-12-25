@@ -122,3 +122,39 @@ test('someone removed from the team cannot update or delete from a page left ope
 
     expect($source->fresh())->name->toBe('Original');
 });
+
+test('the source page shows the ingest url', function () {
+    $source = Source::factory()->for($this->team)->create();
+
+    $this->actingAs(memberOf($this->team, TeamRole::Member))
+        ->get(route('sources.show', ['current_team' => $this->team, 'source' => $source]))
+        ->assertOk()
+        ->assertSee(url('/in/'.$source->ingest_token));
+});
+
+test('an owner can rotate the ingest token', function () {
+    $source = Source::factory()->for($this->team)->create();
+    $oldToken = $source->ingest_token;
+    inTeam($this->team);
+
+    Livewire::actingAs($this->owner)->test('pages::sources.show', ['source' => $source])
+        ->call('rotateToken')
+        ->assertDontSee($oldToken);
+
+    $newToken = $source->fresh()->ingest_token;
+    expect($newToken)->not->toBe($oldToken)
+        ->and(strlen($newToken))->toBe(40)
+        ->and(Source::where('ingest_token', $oldToken)->exists())->toBeFalse();
+});
+
+test('a member cannot rotate the ingest token', function () {
+    $source = Source::factory()->for($this->team)->create();
+    $oldToken = $source->ingest_token;
+    inTeam($this->team);
+
+    Livewire::actingAs(memberOf($this->team, TeamRole::Member))->test('pages::sources.show', ['source' => $source])
+        ->call('rotateToken')
+        ->assertForbidden();
+
+    expect($source->fresh()->ingest_token)->toBe($oldToken);
+});

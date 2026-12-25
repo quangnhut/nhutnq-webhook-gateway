@@ -46,6 +46,14 @@ class Source extends Model
     }
 
     /**
+     * Get the URL that providers send this source's webhooks to.
+     */
+    public function ingestUrl(): string
+    {
+        return url('/in/'.$this->ingest_token);
+    }
+
+    /**
      * Get the connections that route this source's events.
      *
      * @return HasMany<Connection, $this>
