@@ -14,4 +14,15 @@ abstract class ApiController extends Controller
     {
         return max(1, min(100, $request->integer('per_page', 25)));
     }
+
+    /**
+     * Make every rule optional, for a PATCH that changes only the fields it sends.
+     *
+     * @param  array<string, array<int, mixed>>  $rules
+     * @return array<string, array<int, mixed>>
+     */
+    protected function sometimes(array $rules): array
+    {
+        return array_map(fn (array $fieldRules) => ['sometimes', ...$fieldRules], $rules);
+    }
 }

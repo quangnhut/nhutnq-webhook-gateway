@@ -4,6 +4,7 @@ namespace App\Livewire\Forms;
 
 use App\Enums\SourceVerifier;
 use App\Models\Source;
+use App\Rules\SourceRules;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
 
@@ -62,16 +63,10 @@ class SourceForm extends Form
      */
     protected function rules(): array
     {
-        return [
-            'name' => ['required', 'string', 'max:255'],
-            'verifier' => ['required', Rule::enum(SourceVerifier::class)],
-            'verifier_secret' => [
-                Rule::requiredIf(fn () => $this->verifier !== SourceVerifier::None->value && ! $this->hasStoredSecretFor($this->verifier)),
-                'nullable', 'string', 'max:1024',
-            ],
-            'idempotency_header' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9._-]+$/'],
-            'is_active' => ['boolean'],
-        ];
+        $rules = SourceRules::fields();
+        $rules['verifier_secret'][] = Rule::requiredIf(fn () => $this->verifier !== SourceVerifier::None->value && ! $this->hasStoredSecretFor($this->verifier));
+
+        return $rules;
     }
 
     /**

@@ -2,19 +2,13 @@
 
 namespace App\Livewire\Forms;
 
-use App\Enums\HttpMethod;
 use App\Models\Destination;
-use App\Rules\PublicUrl;
+use App\Rules\DestinationRules;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
 
 class DestinationForm extends Form
 {
-    /**
-     * Headers the gateway sets itself, which custom headers may not replace.
-     */
-    private const RESERVED_HEADERS = 'host|content-type|content-length|transfer-encoding|connection|webhook-id|webhook-timestamp|webhook-signature';
-
     public ?Destination $destination = null;
 
     public string $name = '';
@@ -100,15 +94,10 @@ class DestinationForm extends Form
     protected function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
-            'url' => ['bail', 'required', 'string', 'max:2048', 'url:http,https', new PublicUrl],
-            'http_method' => ['required', Rule::enum(HttpMethod::class)],
-            'timeout_seconds' => ['required', 'integer', 'between:1,30'],
-            'max_attempts' => ['required', 'integer', 'between:1,'.(count(config('gateway.retry_schedule')) + 1)],
-            'rate_limit_per_second' => ['nullable', 'integer', 'min:1'],
-            'headers' => ['array', 'max:20'],
-            'headers.*.name' => ['required', 'string', 'max:255', 'distinct:ignore_case', 'regex:/^[A-Za-z0-9._-]+$/', 'not_regex:/^('.self::RESERVED_HEADERS.')$/i'],
-            'headers.*.value' => ['required_without:headers.*.original', 'nullable', 'string', 'max:4096', 'not_regex:/[\r\n]/'],
+            ...DestinationRules::fields(),
+            'headers' => ['array', 'max:'.DestinationRules::MAX_HEADERS],
+            'headers.*.name' => [...DestinationRules::headerName(), 'distinct:ignore_case'],
+            'headers.*.value' => ['required_without:headers.*.original', 'nullable', ...DestinationRules::headerValue()],
             'headers.*.original' => ['nullable', Rule::in(array_keys($this->destination->custom_headers ?? []))],
         ];
     }
