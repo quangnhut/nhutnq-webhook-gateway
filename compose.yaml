@@ -75,17 +75,22 @@ services:
         networks:
             - sail
     mongodb:
-        image: 'mongodb/mongodb-atlas-local:latest'
-        environment:
-            - 'MONGODB_INITDB_ROOT_USERNAME=${MONGODB_USERNAME:-}'
-            - 'MONGODB_INITDB_ROOT_PASSWORD=${MONGODB_PASSWORD:-}'
+        image: 'mongo:8'
         volumes:
-            - 'sail-mongodb:/data/db'
-            - 'sail-mongodb-config:/data/configdb'
+            - 'sail-mongo:/data/db'
         ports:
             - '${FORWARD_MONGODB_PORT:-27017}:27017'
         networks:
             - sail
+        healthcheck:
+            test:
+                - CMD
+                - mongosh
+                - '--quiet'
+                - '--eval'
+                - 'db.runCommand({ ping: 1 })'
+            retries: 3
+            timeout: 5s
 networks:
     sail:
         driver: bridge
@@ -94,7 +99,5 @@ volumes:
         driver: local
     sail-redis:
         driver: local
-    sail-mongodb:
-        driver: local
-    sail-mongodb-config:
+    sail-mongo:
         driver: local
