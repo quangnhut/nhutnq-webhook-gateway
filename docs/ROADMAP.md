@@ -208,12 +208,12 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 6 — Dashboard and live view
 **Goal:** users can see what is happening and find any event.
 
-- [ ] Event list: filter by source, status, date range; search by event id and idempotency key; cursor pagination
-- [ ] Event detail: headers, pretty-printed body (with raw view), all deliveries, every attempt with request/response
-- [ ] Destination detail: success rate and p95 latency for 24 h / 7 d, circuit status, recent failures
-- [ ] Live tail with Reverb: new events and delivery status changes appear without refresh, on a private team channel
-- [ ] Home page stats cached in Redis for 30 seconds: events today, success rate, failing destinations
-- [ ] "Send test event" button on a source page, which posts a sample payload through the real ingest path
+- [x] Event list: filter by source, status, date range; search by event id and idempotency key; cursor pagination
+- [x] Event detail: headers, pretty-printed body (with raw view), all deliveries, every attempt with request/response
+- [x] Destination detail: success rate and p95 latency for 24 h / 7 d, circuit status, recent failures
+- [x] Live tail with Reverb: new events and delivery status changes appear without refresh, on a private team channel
+- [x] Home page stats cached in Redis for 30 seconds: events today, success rate, failing destinations
+- [x] "Send test event" button on a source page, which posts a sample payload through the real ingest path
 
 **Tests**
 - Broadcast channel authorization: team members only
