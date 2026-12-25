@@ -16,6 +16,7 @@ use App\Notifications\Destinations\CircuitOpened;
 use Closure;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 
 /**
@@ -60,6 +61,7 @@ class FinishAttempt
             ]);
 
             DeliveryStatusChanged::dispatch($delivery->team_id, $delivery->id, $delivery->status);
+            $this->logAttempt($delivery, $attempt);
 
             if ($nextAttemptAt !== null) {
                 DeliverWebhook::forDelivery($delivery)->delay($nextAttemptAt)->afterCommit();
@@ -67,6 +69,30 @@ class FinishAttempt
 
             $succeeded ? $this->recordSuccess($delivery->destination_id) : $this->recordFailure($delivery->destination_id);
         });
+    }
+
+    /**
+     * One log line per attempt, with what was learned about the destination. Never bodies, headers or secrets.
+     *
+     * @param  array{response_status: ?int, duration_ms: ?int, error: ?string}  $attempt
+     */
+    private function logAttempt(Delivery $delivery, array $attempt): void
+    {
+        $context = [
+            'destination_id' => $delivery->destination_id,
+            'attempt' => $delivery->attempt_count,
+            'status_code' => $attempt['response_status'],
+            'duration_ms' => $attempt['duration_ms'],
+        ];
+
+        match ($delivery->status) {
+            DeliveryStatus::Succeeded => Log::info('Delivery succeeded.', $context),
+            DeliveryStatus::RetryScheduled => Log::warning('Delivery attempt failed, retry scheduled.', $context + [
+                'error' => $attempt['error'],
+                'next_attempt_at' => $delivery->next_attempt_at?->toIso8601String(),
+            ]),
+            default => Log::warning('Delivery failed for good.', $context + ['error' => $attempt['error']]),
+        };
     }
 
     /**
@@ -82,6 +108,7 @@ class FinishAttempt
             ->update(['status' => DestinationStatus::Active, 'circuit_opened_at' => null]);
 
         if ($closed === 1) {
+            Log::info('Circuit closed: the probe delivery succeeded.', ['destination_id' => $destinationId]);
             ReleaseWaitingDeliveries::dispatch($destinationId)->afterCommit();
             $this->notifyManagers($destinationId, fn (Destination $destination) => new CircuitClosed($destination));
         }
@@ -101,6 +128,7 @@ class FinishAttempt
             ->update(['status' => DestinationStatus::CircuitOpen, 'circuit_opened_at' => now()]);
 
         if ($opened === 1) {
+            Log::warning('Circuit opened: the destination failed too many times in a row.', ['destination_id' => $destinationId]);
             $this->notifyManagers($destinationId, fn (Destination $destination) => new CircuitOpened($destination));
         }
     }

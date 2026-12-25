@@ -14,8 +14,10 @@ use App\Support\BlockedAddressException;
 use App\Support\OnlyPublicHosts;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -44,6 +46,8 @@ class AttemptDelivery
         if ($delivery === null) {
             return;
         }
+
+        Context::add('event_id', $delivery->event_id);
 
         $event = $delivery->event;
         $body = $this->payloads->body($event);
@@ -110,6 +114,8 @@ class AttemptDelivery
         ]);
 
         DeliveryStatusChanged::dispatch($delivery->team_id, $delivery->id, DeliveryStatus::Failed);
+
+        Log::warning('Delivery failed: the event\'s payload has expired.', ['destination_id' => $delivery->destination_id]);
     }
 
     /**

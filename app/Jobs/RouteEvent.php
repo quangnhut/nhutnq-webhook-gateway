@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Actions\Events\RouteEventAction;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Context;
 
 class RouteEvent implements ShouldQueue
 {
@@ -17,6 +18,8 @@ class RouteEvent implements ShouldQueue
 
     public function handle(RouteEventAction $routeEvent): void
     {
+        Context::add('event_id', $this->eventId);
+
         $routeEvent->handle($this->eventId);
     }
 }

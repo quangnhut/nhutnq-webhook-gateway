@@ -7,6 +7,7 @@ use App\Models\Delivery;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\PendingDispatch;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Context;
 
 class DeliverWebhook implements ShouldQueue
 {
@@ -32,6 +33,10 @@ class DeliverWebhook implements ShouldQueue
 
     public function handle(AttemptDelivery $attemptDelivery): void
     {
+        // Replaces ids this job's dispatcher had in its context; AttemptDelivery adds the delivery's event_id.
+        Context::forget('event_id');
+        Context::add('delivery_id', $this->deliveryId);
+
         $attemptDelivery->handle($this->deliveryId, $this->probe);
     }
 }

@@ -8,6 +8,7 @@ use App\Models\Source;
 use App\Payloads\PayloadStore;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 
 class IngestWebhook
@@ -71,6 +72,9 @@ class IngestWebhook
                 ]);
                 $event->team_id = $source->team_id;
                 $this->payloads->put($event, $body);
+
+                // Logs from here on, and from the jobs this request queues, carry the event id.
+                Context::add('event_id', $event->id);
 
                 RouteEvent::dispatch($event->id)->afterCommit();
 
