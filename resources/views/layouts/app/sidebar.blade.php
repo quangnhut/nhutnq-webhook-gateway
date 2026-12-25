@@ -20,6 +20,9 @@
                     <flux:sidebar.item icon="inbox-arrow-down" :href="route('sources.index')" :current="request()->routeIs('sources.*')" wire:navigate>
                         {{ __('Sources') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="paper-airplane" :href="route('destinations.index')" :current="request()->routeIs('destinations.*')" wire:navigate>
+                        {{ __('Destinations') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 

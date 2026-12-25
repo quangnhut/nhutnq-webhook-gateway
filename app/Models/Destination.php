@@ -44,6 +44,14 @@ class Destination extends Model
     use BelongsToTeam, HasFactory, HasUlids;
 
     /**
+     * Generate a new signing secret: "whsec_" followed by 32 random bytes in base64.
+     */
+    public static function newSigningSecret(): string
+    {
+        return 'whsec_'.base64_encode(random_bytes(32));
+    }
+
+    /**
      * Get the connections that route events to this destination.
      *
      * @return HasMany<Connection, $this>
