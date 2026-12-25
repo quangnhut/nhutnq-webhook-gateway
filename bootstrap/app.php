@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function () {
             Route::group([], base_path('routes/ingest.php'));
+            Route::group([], base_path('routes/dev.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

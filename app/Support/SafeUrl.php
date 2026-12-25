@@ -64,6 +64,10 @@ class SafeUrl
     {
         $addresses = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : $this->dns->addresses($host);
 
+        if ($this->isAllowedLocally($host)) {
+            return $addresses;
+        }
+
         foreach ($addresses as $address) {
             if (! $this->isPublic($address)) {
                 // Do not name the address: that would reveal internal DNS records.
@@ -72,6 +76,14 @@ class SafeUrl
         }
 
         return $addresses;
+    }
+
+    /**
+     * Hosts on the developer's machine, such as the Sail container, for testing deliveries by hand.
+     */
+    private function isAllowedLocally(string $host): bool
+    {
+        return app()->isLocal() && in_array($host, config('gateway.local_allowed_hosts'), true);
     }
 
     private function isPublic(string $address): bool

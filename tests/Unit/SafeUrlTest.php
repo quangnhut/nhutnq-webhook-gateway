@@ -52,3 +52,22 @@ test('a host is blocked when any of its addresses is internal', function () {
 
     app(SafeUrl::class)->addresses('mixed.test');
 })->throws(BlockedAddressException::class);
+
+test('hosts allowed for local development reach internal addresses only when the app is local', function (string $environment, bool $allowed) {
+    app()->detectEnvironment(fn () => $environment);
+    config(['gateway.local_allowed_hosts' => ['laravel.test']]);
+    $this->fakeDns(['laravel.test' => ['172.18.0.2'], 'other.test' => ['172.18.0.3']]);
+    $safeUrl = app(SafeUrl::class);
+
+    if ($allowed) {
+        expect($safeUrl->addresses('laravel.test'))->toBe(['172.18.0.2']);
+    } else {
+        expect(fn () => $safeUrl->addresses('laravel.test'))->toThrow(BlockedAddressException::class);
+    }
+
+    expect(fn () => $safeUrl->addresses('other.test'))->toThrow(BlockedAddressException::class);
+})->with([
+    'local' => ['local', true],
+    'testing' => ['testing', false],
+    'production' => ['production', false],
+]);

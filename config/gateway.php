@@ -23,4 +23,8 @@ return [
     // Consecutive failures that open a destination's circuit breaker.
     'circuit_breaker_threshold' => 20,
 
+    // Internal hosts that destinations may use when APP_ENV=local, e.g. "laravel.test".
+    // Ignored in every other environment.
+    'local_allowed_hosts' => array_values(array_filter(explode(',', (string) env('GATEWAY_LOCAL_ALLOWED_HOSTS', '')))),
+
 ];
