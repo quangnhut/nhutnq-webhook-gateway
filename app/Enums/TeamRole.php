@@ -29,6 +29,7 @@ enum TeamRole: string
                 TeamPermission::UpdateTeam,
                 TeamPermission::CreateInvitation,
                 TeamPermission::CancelInvitation,
+                TeamPermission::ManageWebhooks,
             ],
             self::Member => [],
         };
