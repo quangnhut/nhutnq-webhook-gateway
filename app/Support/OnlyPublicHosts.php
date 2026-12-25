@@ -14,13 +14,18 @@ use Psr\Http\Message\RequestInterface;
  */
 class OnlyPublicHosts
 {
-    private ?float $startedAt = null;
-
     public function __construct(private SafeUrl $safeUrl) {}
 
+    /**
+     * Laravel's HTTP client builds a new handler stack, and so calls this, for each
+     * request it sends, retries included. Redirects of that request reuse the
+     * returned closure, so they share one start time.
+     */
     public function __invoke(callable $handler): Closure
     {
-        return function (RequestInterface $request, array $options) use ($handler) {
+        $startedAt = null;
+
+        return function (RequestInterface $request, array $options) use ($handler, &$startedAt) {
             $uri = $request->getUri();
 
             if (! in_array($uri->getScheme(), ['http', 'https'], true)) {
@@ -45,17 +50,16 @@ class OnlyPublicHosts
 
             // A proxy would do its own DNS lookup.
             $options['proxy'] = '';
-            $options['timeout'] = $this->remainingTime($request, $options['timeout']);
+            $startedAt ??= microtime(true);
+            $options['timeout'] = $this->remainingTime($request, $options['timeout'], $startedAt);
 
             return $handler($request, $options);
         };
     }
 
-    private function remainingTime(RequestInterface $request, int|float $timeout): float
+    private function remainingTime(RequestInterface $request, int|float $timeout, float $startedAt): float
     {
-        $now = microtime(true);
-        $this->startedAt ??= $now;
-        $remaining = $timeout - ($now - $this->startedAt);
+        $remaining = $timeout - (microtime(true) - $startedAt);
 
         // Guzzle reads 0 as "no timeout".
         if ($remaining <= 0) {

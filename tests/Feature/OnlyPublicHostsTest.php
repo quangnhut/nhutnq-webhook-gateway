@@ -90,3 +90,34 @@ test('the timeout covers the whole redirect chain', function () {
     expect($timeouts)->toHaveCount(2)
         ->and($timeouts[1])->toBeLessThanOrEqual($timeouts[0] - 0.02);
 });
+
+test('a retry gets a fresh timeout', function () {
+    $sent = 0;
+    Http::fake(function () use (&$sent) {
+        $sent++;
+        usleep(150_000);
+
+        return $sent === 1 ? Http::response('', 500) : Http::response();
+    });
+
+    $response = Http::timeout(0.1)
+        ->retry(2, 0, throw: false)
+        ->withMiddleware(app(OnlyPublicHosts::class))
+        ->get('https://public.test');
+
+    expect($response->successful())->toBeTrue()
+        ->and($sent)->toBe(2);
+});
+
+test('each request on the same client gets a fresh timeout', function () {
+    Http::fake(function () {
+        usleep(150_000);
+
+        return Http::response();
+    });
+    $client = Http::timeout(0.1)->withMiddleware(app(OnlyPublicHosts::class));
+
+    $client->get('https://public.test/one');
+
+    expect($client->get('https://public.test/two')->successful())->toBeTrue();
+});
