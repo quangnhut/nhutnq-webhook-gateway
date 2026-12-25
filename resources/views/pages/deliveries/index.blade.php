@@ -3,6 +3,7 @@
 use App\Actions\Deliveries\CancelDeliveries;
 use App\Actions\Replays\BulkReplayRejected;
 use App\Actions\Replays\CancelBulkReplay;
+use App\Actions\Replays\PayloadExpired;
 use App\Actions\Replays\ReplayEvent;
 use App\Actions\Replays\StartBulkReplay;
 use App\Enums\DeliveryStatus;
@@ -69,7 +70,14 @@ new #[Title('Deliveries')] class extends Component {
 
         Gate::authorize('replay', $delivery);
 
-        $replayEvent->handle($delivery->event, $delivery->destination, Auth::user(), replayOf: $delivery);
+        try {
+            $replayEvent->handle($delivery->event, $delivery->destination, Auth::user(), replayOf: $delivery);
+        } catch (PayloadExpired $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
+        }
+
         unset($this->deliveries);
 
         Flux::toast(variant: 'success', text: __('Replay queued.'));
@@ -96,7 +104,15 @@ new #[Title('Deliveries')] class extends Component {
             'replayDestinationId' => ['required', 'string', Rule::exists('destinations', 'id')->where('team_id', $currentTeam->id())],
         ], attributes: ['replayDestinationId' => __('destination')]);
 
-        $replayEvent->handle($event, Destination::query()->findOrFail($this->replayDestinationId), Auth::user());
+        try {
+            $replayEvent->handle($event, Destination::query()->findOrFail($this->replayDestinationId), Auth::user());
+        } catch (PayloadExpired $exception) {
+            Flux::modal('replay-to')->close();
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
+        }
+
         unset($this->deliveries);
 
         Flux::modal('replay-to')->close();

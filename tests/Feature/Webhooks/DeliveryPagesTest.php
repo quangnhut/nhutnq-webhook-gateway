@@ -74,6 +74,29 @@ test('an owner can replay a delivery', function () {
         ->and($this->delivery->fresh()->status)->toBe(DeliveryStatus::Failed);
 });
 
+test('a delivery whose payload has expired cannot be replayed, to its destination or another', function () {
+    emptyMongoPayloads();
+    moveToMongo($this->delivery->event);
+    emptyMongoPayloads();
+    $other = Destination::factory()->for($this->team)->create();
+
+    deliveriesPage($this->team, $this->owner)
+        ->call('replay', $this->delivery->id)
+        ->assertOk()
+        ->assertDispatched('toast-show', fn (string $name, array $params) => $params['dataset']['variant'] === 'danger'
+            && $params['slots']['text'] === "This event's payload has expired, so it cannot be sent again.");
+
+    Livewire::flushState();
+    deliveriesPage($this->team, $this->owner)
+        ->call('chooseReplayDestination', $this->delivery->id)
+        ->set('replayDestinationId', $other->id)
+        ->call('replayTo')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast-show');
+
+    expect(Delivery::query()->where('is_replay', true)->count())->toBe(0);
+});
+
 test('a member can see deliveries but not replay or cancel them', function () {
     $member = memberOf($this->team, TeamRole::Member);
     $waiting = Delivery::factory()->create(['team_id' => $this->team->id, 'status' => DeliveryStatus::Pending]);

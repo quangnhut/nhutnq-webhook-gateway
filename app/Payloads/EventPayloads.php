@@ -22,4 +22,24 @@ class EventPayloads
     {
         return $event->payload_ref !== null ? $this->mongo->get($event) : $this->postgres->get($event);
     }
+
+    /**
+     * The ids of the events whose payload has expired, found without reading any body. Only payloads in
+     * MongoDB expire; the events need only their id and payload_ref loaded.
+     *
+     * @param  iterable<Event>  $events
+     * @return array<int, string>
+     */
+    public function missing(iterable $events): array
+    {
+        $refs = [];
+
+        foreach ($events as $event) {
+            if ($event->payload_ref !== null) {
+                $refs[$event->id] = $event->payload_ref;
+            }
+        }
+
+        return array_keys(array_diff($refs, $this->mongo->stored(array_values($refs))));
+    }
 }

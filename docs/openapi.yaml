@@ -442,7 +442,8 @@ paths:
       summary: Send the delivery's event again
       description: |
         Creates a new delivery of the same event, to the same destination, or to another destination of the team
-        given as `destination_id`. The original delivery is not changed.
+        given as `destination_id`. The original delivery is not changed. An event whose payload has expired
+        cannot be sent again: that is a 409.
       x-ability: replay
       requestBody:
         required: false
@@ -462,6 +463,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
   /deliveries/{delivery}/cancel:
@@ -492,7 +494,8 @@ paths:
       summary: Replay every delivery that matches the filters
       description: |
         Deliveries that were replayed before are left out. At most 10 000 deliveries, and one bulk replay per team
-        at a time; otherwise the request is rejected with `422`.
+        at a time; otherwise the request is rejected with `422`. Deliveries of events whose payload has expired are
+        skipped when their chunk runs.
       x-ability: replay
       requestBody:
         required: false

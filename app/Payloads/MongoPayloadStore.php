@@ -49,6 +49,21 @@ class MongoPayloadStore implements PayloadStore
         return is_array($document) && $document['body'] instanceof Binary ? $document['body']->getData() : null;
     }
 
+    /**
+     * Which of the given payload refs still have a document.
+     *
+     * @param  array<int, string>  $refs
+     * @return array<int, string>
+     */
+    public function stored(array $refs): array
+    {
+        if ($refs === []) {
+            return [];
+        }
+
+        return array_map(strval(...), $this->payloads()->distinct('_id', ['_id' => ['$in' => array_values($refs)]]));
+    }
+
     private function payloads(): Collection
     {
         /** @var Connection $connection */

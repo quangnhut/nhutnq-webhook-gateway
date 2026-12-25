@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Replays\PayloadExpired;
 use App\Actions\Replays\ReplayEvent;
 use App\Enums\DeliveryStatus;
 use App\Enums\TeamRole;
@@ -52,6 +53,25 @@ it('creates a new delivery and leaves the original untouched', function () {
         ->replayed_by_user_id->toBe($this->owner->id)
         ->is_replay->toBeTrue();
     Queue::assertPushedOn('replays', DeliverWebhook::class, fn (DeliverWebhook $job) => $job->deliveryId === $replay->id);
+});
+
+it('replays an event whose payload is in mongodb', function () {
+    emptyMongoPayloads();
+    moveToMongo($this->original->event);
+
+    expect(replay($this->original, $this->owner)->is_replay)->toBeTrue();
+});
+
+it('refuses to replay an event whose payload has expired, and records nothing', function () {
+    emptyMongoPayloads();
+    moveToMongo($this->original->event);
+    emptyMongoPayloads();
+
+    expect(fn () => replay($this->original, $this->owner))
+        ->toThrow(PayloadExpired::class, "This event's payload has expired, so it cannot be sent again.")
+        ->and(Delivery::query()->where('is_replay', true)->count())->toBe(0)
+        ->and(AuditLog::count())->toBe(0);
+    Queue::assertNothingPushed();
 });
 
 it('records the replay in the audit log', function () {

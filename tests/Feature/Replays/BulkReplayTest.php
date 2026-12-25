@@ -93,6 +93,21 @@ it('replays 1,200 failed deliveries as 1,200 new deliveries in 3 batch jobs', fu
     Queue::assertPushed(DeliverWebhook::class, 1200);
 });
 
+it('skips deliveries whose payload has expired and replays the rest', function () {
+    $payloads = emptyMongoPayloads();
+    [$expired, $kept, $inPostgres] = insertDeliveries($this->source, $this->destination, 3);
+    $expiredEvent = moveToMongo(Delivery::findOrFail($expired)->event);
+    moveToMongo(Delivery::findOrFail($kept)->event);
+    $payloads->deleteOne(['_id' => $expiredEvent->id]);
+
+    $bulkReplay = startBulkReplay($this->team, $this->owner);
+
+    expect(Delivery::query()->where('is_replay', true)->pluck('replay_of_id')->sort()->values()->all())
+        ->toBe(collect([$kept, $inPostgres])->sort()->values()->all())
+        ->and($bulkReplay->refresh()->finished_at)->not->toBeNull();
+    Queue::assertPushed(DeliverWebhook::class, 2);
+});
+
 it('runs the chunks on the replays queue', function () {
     Queue::fake();
     insertDeliveries($this->source, $this->destination, 501);

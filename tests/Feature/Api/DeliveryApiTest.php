@@ -61,6 +61,19 @@ test('a delivery can be replayed to its destination', function () {
     Queue::assertPushed(DeliverWebhook::class, fn (DeliverWebhook $job) => $job->deliveryId === $replay->id);
 });
 
+test('a delivery whose payload has expired cannot be replayed', function () {
+    emptyMongoPayloads();
+    moveToMongo($this->delivery->event);
+    emptyMongoPayloads();
+
+    withApiToken($this->token)->postJson('/api/v1/deliveries/'.$this->delivery->id.'/replay')
+        ->assertConflict()
+        ->assertExactJson(['message' => "This event's payload has expired, so it cannot be sent again."]);
+
+    expect(Delivery::query()->where('is_replay', true)->count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
 test('a delivery\'s event can be replayed to another destination of the team, not another team\'s', function () {
     $other = Destination::factory()->for($this->team)->create();
 

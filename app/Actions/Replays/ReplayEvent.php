@@ -9,6 +9,7 @@ use App\Models\Delivery;
 use App\Models\Destination;
 use App\Models\Event;
 use App\Models\User;
+use App\Payloads\EventPayloads;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -17,15 +18,24 @@ use InvalidArgumentException;
  */
 class ReplayEvent
 {
-    public function __construct(private RecordAudit $recordAudit) {}
+    public function __construct(
+        private RecordAudit $recordAudit,
+        private EventPayloads $payloads,
+    ) {}
 
     /**
      * @param  Delivery|null  $replayOf  The delivery being sent again, when there is one.
+     *
+     * @throws PayloadExpired
      */
     public function handle(Event $event, Destination $destination, User $user, ?Delivery $replayOf = null): Delivery
     {
         if ($destination->team_id !== $event->team_id) {
             throw new InvalidArgumentException('An event can only be replayed to a destination of its own team.');
+        }
+
+        if ($this->payloads->missing([$event]) !== []) {
+            throw new PayloadExpired(__('This event\'s payload has expired, so it cannot be sent again.'));
         }
 
         return DB::transaction(function () use ($event, $destination, $user, $replayOf) {

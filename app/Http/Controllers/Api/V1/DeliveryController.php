@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Deliveries\CancelDeliveries;
+use App\Actions\Replays\PayloadExpired;
 use App\Actions\Replays\ReplayEvent;
 use App\Enums\DeliveryStatus;
 use App\Http\Resources\V1\DeliveryResource;
@@ -63,9 +64,13 @@ class DeliveryController extends ApiController
 
         $destinationId = $validated['destination_id'] ?? $delivery->destination_id;
 
-        $replay = $destinationId === $delivery->destination_id
-            ? $replayEvent->handle($delivery->event, $delivery->destination, $request->user(), replayOf: $delivery)
-            : $replayEvent->handle($delivery->event, Destination::query()->whereKey($destinationId)->firstOrFail(), $request->user());
+        try {
+            $replay = $destinationId === $delivery->destination_id
+                ? $replayEvent->handle($delivery->event, $delivery->destination, $request->user(), replayOf: $delivery)
+                : $replayEvent->handle($delivery->event, Destination::query()->whereKey($destinationId)->firstOrFail(), $request->user());
+        } catch (PayloadExpired $exception) {
+            return response()->json(['message' => $exception->getMessage()], 409);
+        }
 
         return (new DeliveryResource($replay->refresh()))->response()->setStatusCode(202);
     }
