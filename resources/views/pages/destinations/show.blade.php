@@ -1,13 +1,18 @@
 <?php
 
+use App\Actions\Destinations\DestinationStats;
 use App\Actions\Destinations\RotateSigningSecret;
+use App\Enums\DestinationStatus;
 use App\Enums\HttpMethod;
 use App\Livewire\Forms\DestinationForm;
+use App\Models\DeliveryAttempt;
 use App\Models\Destination;
 use Flux\Flux;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component {
@@ -82,6 +87,31 @@ new class extends Component {
         $this->redirectRoute('destinations.index', navigate: true);
     }
 
+    /**
+     * Success rate and p95 latency over the last 24 hours and the last 7 days.
+     *
+     * @return array<string, array{attempts: int, success_rate: float|null, p95_ms: int|null}>
+     */
+    #[Computed]
+    public function stats(): array
+    {
+        $destinationStats = app(DestinationStats::class);
+
+        return [
+            __('Last 24 hours') => $destinationStats->since($this->destination, now()->subDay()),
+            __('Last 7 days') => $destinationStats->since($this->destination, now()->subDays(7)),
+        ];
+    }
+
+    /**
+     * @return Collection<int, DeliveryAttempt>
+     */
+    #[Computed]
+    public function recentFailures(): Collection
+    {
+        return app(DestinationStats::class)->recentFailures($this->destination);
+    }
+
     public function render()
     {
         return $this->view()->title($this->destination->name);
@@ -101,6 +131,57 @@ new class extends Component {
             </div>
         </flux:callout>
     @endif
+
+    <div class="space-y-4" data-test="destination-health">
+        <div class="flex flex-wrap items-center gap-2">
+            <flux:heading size="lg">{{ __('Health') }}</flux:heading>
+            <flux:badge size="sm" :color="$destination->status->color()" data-test="destination-status">
+                {{ str($destination->status->value)->replace('_', ' ')->ucfirst() }}
+            </flux:badge>
+            @if ($destination->status === DestinationStatus::CircuitOpen && $destination->circuit_opened_at)
+                <flux:text class="text-sm">{{ __('Circuit opened :time. Deliveries wait until a probe succeeds.', ['time' => $destination->circuit_opened_at->diffForHumans()]) }}</flux:text>
+            @endif
+            @if ($destination->consecutive_failures > 0)
+                <flux:text class="text-sm">{{ trans_choice('{1} :count failure in a row|[2,*] :count failures in a row', $destination->consecutive_failures) }}</flux:text>
+            @endif
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            @foreach ($this->stats as $period => $stats)
+                <div class="rounded-lg border border-zinc-200 p-4 dark:border-zinc-700" wire:key="stats-{{ $loop->index }}" data-test="destination-stats">
+                    <flux:text class="text-sm">{{ $period }}</flux:text>
+                    @if ($stats['attempts'] === 0)
+                        <flux:text class="mt-2">{{ __('No attempts') }}</flux:text>
+                    @else
+                        <div class="mt-2 flex gap-6">
+                            <div>
+                                <flux:heading size="lg">{{ $stats['success_rate'] }}%</flux:heading>
+                                <flux:text class="text-xs">{{ __('success, :count attempts', ['count' => number_format($stats['attempts'])]) }}</flux:text>
+                            </div>
+                            <div>
+                                <flux:heading size="lg">{{ $stats['p95_ms'] === null ? '—' : $stats['p95_ms'].' ms' }}</flux:heading>
+                                <flux:text class="text-xs">{{ __('p95 latency') }}</flux:text>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+
+        <div class="space-y-2">
+            <flux:heading size="sm">{{ __('Recent failures') }}</flux:heading>
+            @forelse ($this->recentFailures as $attempt)
+                <div class="flex flex-wrap items-baseline gap-x-3 text-sm" wire:key="failure-{{ $attempt->id }}" data-test="recent-failure">
+                    <flux:link :href="route('events.show', $attempt->delivery->event_id)" wire:navigate>{{ $attempt->attempted_at->toDateTimeString() }}</flux:link>
+                    <span>{{ $attempt->response_status ?? $attempt->error }}</span>
+                </div>
+            @empty
+                <flux:text class="text-sm">{{ __('None') }}</flux:text>
+            @endforelse
+        </div>
+    </div>
+
+    <flux:separator />
 
     @can('update', $destination)
         <div>
