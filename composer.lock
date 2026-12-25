@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4f8b8eec1facdaf4b6dad0432bbd5887",
+    "content-hash": "2aa40afcf928d796a80808caab20fd4a",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -13123,7 +13123,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-16T07:52:44+00:00"
+            "time": "2026-12-16T07:52:44+00:00",
+            "published-time": "2026-12-16T08:39:52+00:00"
         },
         {
             "name": "ta-tikoma/phpunit-architecture-test",

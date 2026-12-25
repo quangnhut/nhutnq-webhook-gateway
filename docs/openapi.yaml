@@ -1,0 +1,903 @@
+openapi: 3.1.0
+info:
+  title: Webhook Gateway API
+  version: 1.0.0
+  description: |
+    Manage sources, destinations and connections, read events and deliveries, and replay deliveries.
+
+    **Authentication.** Create a token on the "API tokens" page and send it as `Authorization: Bearer <token>`.
+    A token acts for the person who created it, in one team only: every id is looked up in that team, so another
+    team's record is `404`. Each operation needs the token ability named in `x-ability`, and the person's team role
+    must allow the action too (owners and admins can change and replay; members can only read).
+
+    **Errors.** Every error is JSON with a `message`. A `422` also has `errors`, keyed by field.
+
+    **Pagination.** Lists return up to `per_page` items (1 to 100, default 25), newest or oldest first as each list
+    says. Follow `links.next` (or pass `meta.next_cursor` as `cursor`) for the next page.
+
+    **Rate limit.** 120 requests a minute per token. A `429` has a `Retry-After` header.
+servers:
+  - url: /api/v1
+security:
+  - bearerToken: []
+
+tags:
+  - name: Sources
+  - name: Destinations
+  - name: Connections
+  - name: Events
+  - name: Deliveries
+  - name: Bulk replays
+
+paths:
+  /sources:
+    get:
+      tags: [Sources]
+      operationId: listSources
+      summary: List sources, oldest first
+      x-ability: read
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of sources
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourcePage'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    post:
+      tags: [Sources]
+      operationId: createSource
+      summary: Create a source
+      x-ability: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceInput'
+      responses:
+        '201':
+          description: The new source
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /sources/{source}:
+    parameters:
+      - $ref: '#/components/parameters/SourceId'
+    get:
+      tags: [Sources]
+      operationId: showSource
+      summary: Show a source
+      x-ability: read
+      responses:
+        '200':
+          description: The source
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    patch:
+      tags: [Sources]
+      operationId: updateSource
+      summary: Change a source
+      description: |
+        Only the fields sent are changed. Changing `verifier` to one without a stored secret needs `verifier_secret`.
+        Setting `verifier` to `none` removes the secret.
+      x-ability: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceUpdate'
+      responses:
+        '200':
+          description: The changed source
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    delete:
+      tags: [Sources]
+      operationId: deleteSource
+      summary: Delete a source that has not received events
+      x-ability: write
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /destinations:
+    get:
+      tags: [Destinations]
+      operationId: listDestinations
+      summary: List destinations, oldest first
+      x-ability: read
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of destinations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DestinationPage'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    post:
+      tags: [Destinations]
+      operationId: createDestination
+      summary: Create a destination
+      description: The response is the only one that includes the destination's signing secret. Store it now.
+      x-ability: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DestinationInput'
+      responses:
+        '201':
+          description: The new destination and its signing secret
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/DestinationResponse'
+                  - type: object
+                    required: [signing_secret]
+                    properties:
+                      signing_secret:
+                        type: string
+                        description: Standard Webhooks secret, "whsec_" followed by base64. Shown only here.
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /destinations/{destination}:
+    parameters:
+      - $ref: '#/components/parameters/DestinationId'
+    get:
+      tags: [Destinations]
+      operationId: showDestination
+      summary: Show a destination
+      x-ability: read
+      responses:
+        '200':
+          description: The destination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DestinationResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    patch:
+      tags: [Destinations]
+      operationId: updateDestination
+      summary: Change a destination
+      description: Only the fields sent are changed. `custom_headers`, when sent, replaces all custom headers; `null` removes them.
+      x-ability: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DestinationUpdate'
+      responses:
+        '200':
+          description: The changed destination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DestinationResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    delete:
+      tags: [Destinations]
+      operationId: deleteDestination
+      summary: Delete a destination that has no deliveries
+      x-ability: write
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /connections:
+    get:
+      tags: [Connections]
+      operationId: listConnections
+      summary: List connections, oldest first
+      x-ability: read
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: A page of connections
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionPage'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    post:
+      tags: [Connections]
+      operationId: createConnection
+      summary: Connect a source to a destination
+      x-ability: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionInput'
+      responses:
+        '201':
+          description: The new connection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /connections/{connection}:
+    parameters:
+      - $ref: '#/components/parameters/ConnectionId'
+    get:
+      tags: [Connections]
+      operationId: showConnection
+      summary: Show a connection
+      x-ability: read
+      responses:
+        '200':
+          description: The connection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    patch:
+      tags: [Connections]
+      operationId: updateConnection
+      summary: Change a connection's filter or whether it is active
+      x-ability: write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                filter: { $ref: '#/components/schemas/Filter' }
+                is_active: { type: boolean }
+      responses:
+        '200':
+          description: The changed connection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    delete:
+      tags: [Connections]
+      operationId: deleteConnection
+      summary: Delete a connection
+      x-ability: write
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /events:
+    get:
+      tags: [Events]
+      operationId: listEvents
+      summary: List events, newest first
+      description: The list leaves out bodies and deliveries; show an event to get them.
+      x-ability: read
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PerPage'
+        - { name: source_id, in: query, schema: { type: string } }
+        - name: status
+          in: query
+          description: Events with at least one delivery in this status, or `none` for events without deliveries.
+          schema:
+            type: string
+            enum: [pending, in_flight, succeeded, retry_scheduled, failed, cancelled, none]
+        - { name: from, in: query, description: 'First day, received_at (UTC)', schema: { type: string, format: date } }
+        - { name: to, in: query, description: 'Last day, received_at (UTC)', schema: { type: string, format: date } }
+        - { name: search, in: query, description: 'An exact event id or idempotency key', schema: { type: string } }
+      responses:
+        '200':
+          description: A page of events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /events/{event}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Events]
+      operationId: showEvent
+      summary: Show an event with its body and deliveries
+      x-ability: read
+      responses:
+        '200':
+          description: The event
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/EventDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /deliveries:
+    get:
+      tags: [Deliveries]
+      operationId: listDeliveries
+      summary: List deliveries, newest first
+      x-ability: read
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/SourceFilter'
+        - $ref: '#/components/parameters/DestinationFilter'
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/FromFilter'
+        - $ref: '#/components/parameters/ToFilter'
+      responses:
+        '200':
+          description: A page of deliveries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryPage'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /deliveries/{delivery}:
+    parameters:
+      - $ref: '#/components/parameters/DeliveryId'
+    get:
+      tags: [Deliveries]
+      operationId: showDelivery
+      summary: Show a delivery with every attempt
+      x-ability: read
+      responses:
+        '200':
+          description: The delivery
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/DeliveryDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /deliveries/{delivery}/replay:
+    parameters:
+      - $ref: '#/components/parameters/DeliveryId'
+    post:
+      tags: [Deliveries]
+      operationId: replayDelivery
+      summary: Send the delivery's event again
+      description: |
+        Creates a new delivery of the same event, to the same destination, or to another destination of the team
+        given as `destination_id`. The original delivery is not changed.
+      x-ability: replay
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                destination_id: { type: string }
+      responses:
+        '202':
+          description: The new delivery, queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /deliveries/{delivery}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/DeliveryId'
+    post:
+      tags: [Deliveries]
+      operationId: cancelDelivery
+      summary: Cancel a delivery that is pending or retry_scheduled
+      x-ability: write
+      responses:
+        '200':
+          description: The cancelled delivery
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /bulk-replays:
+    post:
+      tags: [Bulk replays]
+      operationId: startBulkReplay
+      summary: Replay every delivery that matches the filters
+      description: |
+        Deliveries that were replayed before are left out. At most 10 000 deliveries, and one bulk replay per team
+        at a time; otherwise the request is rejected with `422`.
+      x-ability: replay
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryFilters'
+      responses:
+        '202':
+          description: The bulk replay, started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkReplayResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /bulk-replays/{bulkReplay}:
+    parameters:
+      - $ref: '#/components/parameters/BulkReplayId'
+    get:
+      tags: [Bulk replays]
+      operationId: showBulkReplay
+      summary: Show a bulk replay's progress
+      x-ability: read
+      responses:
+        '200':
+          description: The bulk replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkReplayResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /bulk-replays/{bulkReplay}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/BulkReplayId'
+    post:
+      tags: [Bulk replays]
+      operationId: cancelBulkReplay
+      summary: Stop a running bulk replay
+      description: Replays already created are still delivered.
+      x-ability: replay
+      responses:
+        '200':
+          description: The cancelled bulk replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkReplayResponse'
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+components:
+  securitySchemes:
+    bearerToken:
+      type: http
+      scheme: bearer
+      description: An API token from the "API tokens" page.
+
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: The `meta.next_cursor` or `meta.prev_cursor` of an earlier page.
+      schema: { type: string }
+    PerPage:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    SourceId: { name: source, in: path, required: true, schema: { type: string } }
+    DestinationId: { name: destination, in: path, required: true, schema: { type: string } }
+    ConnectionId: { name: connection, in: path, required: true, schema: { type: integer } }
+    EventId: { name: event, in: path, required: true, schema: { type: string } }
+    DeliveryId: { name: delivery, in: path, required: true, schema: { type: string } }
+    BulkReplayId: { name: bulkReplay, in: path, required: true, schema: { type: string } }
+    SourceFilter: { name: source_id, in: query, schema: { type: string } }
+    DestinationFilter: { name: destination_id, in: query, schema: { type: string } }
+    StatusFilter: { name: status, in: query, schema: { $ref: '#/components/schemas/DeliveryStatus' } }
+    FromFilter: { name: from, in: query, description: 'First day, created_at (UTC)', schema: { type: string, format: date } }
+    ToFilter: { name: to, in: query, description: 'Last day, created_at (UTC)', schema: { type: string, format: date } }
+
+  responses:
+    Unauthenticated:
+      description: No token, an unknown or revoked token, or a token whose user left the team
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: The token lacks the ability, or the user's team role does not allow the action
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: No such record in the token's team
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: The record is in a state that does not allow the action
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationFailed:
+      description: The request is not valid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationError' }
+    TooManyRequests:
+      description: The token's rate limit was reached
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    ValidationError:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+    Links:
+      type: object
+      properties:
+        first: { type: [string, 'null'] }
+        last: { type: [string, 'null'] }
+        prev: { type: [string, 'null'] }
+        next: { type: [string, 'null'] }
+    CursorMeta:
+      type: object
+      properties:
+        path: { type: string }
+        per_page: { type: integer }
+        next_cursor: { type: [string, 'null'] }
+        prev_cursor: { type: [string, 'null'] }
+
+    Timestamp: { type: string, format: date-time }
+    NullableTimestamp: { type: [string, 'null'], format: date-time }
+
+    Source:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        ingest_url: { type: string, description: The secret URL providers send webhooks to }
+        verifier: { $ref: '#/components/schemas/Verifier' }
+        has_verifier_secret: { type: boolean, description: The secret itself is never returned }
+        idempotency_header: { type: [string, 'null'] }
+        is_active: { type: boolean }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    Verifier:
+      type: string
+      enum: [none, hmac_sha256, stripe, github]
+    SourceInput:
+      type: object
+      required: [name, verifier]
+      properties:
+        name: { type: string, maxLength: 255 }
+        verifier: { $ref: '#/components/schemas/Verifier' }
+        verifier_secret: { type: [string, 'null'], maxLength: 1024, description: Required unless the verifier is none }
+        idempotency_header: { type: [string, 'null'], pattern: '^[A-Za-z0-9._-]+$' }
+        is_active: { type: boolean, default: true }
+    SourceUpdate:
+      type: object
+      properties:
+        name: { type: string, maxLength: 255 }
+        verifier: { $ref: '#/components/schemas/Verifier' }
+        verifier_secret: { type: [string, 'null'], maxLength: 1024 }
+        idempotency_header: { type: [string, 'null'], pattern: '^[A-Za-z0-9._-]+$' }
+        is_active: { type: boolean }
+    SourceResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Source' }
+    SourcePage:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Source' } }
+        links: { $ref: '#/components/schemas/Links' }
+        meta: { $ref: '#/components/schemas/CursorMeta' }
+
+    Destination:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        url: { type: string }
+        http_method: { $ref: '#/components/schemas/HttpMethod' }
+        custom_header_names: { type: array, items: { type: string }, description: Header values are never returned }
+        timeout_seconds: { type: integer }
+        max_attempts: { type: integer }
+        rate_limit_per_second: { type: [integer, 'null'] }
+        status: { type: string, enum: [active, paused, circuit_open] }
+        consecutive_failures: { type: integer }
+        circuit_opened_at: { $ref: '#/components/schemas/NullableTimestamp' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    HttpMethod:
+      type: string
+      enum: [POST, PUT, PATCH]
+    CustomHeaders:
+      type: [object, 'null']
+      description: Header names and values, at most 20. The gateway's own headers cannot be set.
+      additionalProperties: { type: string, maxLength: 4096 }
+    DestinationInput:
+      type: object
+      required: [name, url]
+      properties:
+        name: { type: string, maxLength: 255 }
+        url: { type: string, maxLength: 2048, description: An http or https URL whose host resolves to public addresses }
+        http_method: { $ref: '#/components/schemas/HttpMethod' }
+        timeout_seconds: { type: integer, minimum: 1, maximum: 30, default: 10 }
+        max_attempts: { type: integer, minimum: 1, maximum: 7, default: 7 }
+        rate_limit_per_second: { type: [integer, 'null'], minimum: 1 }
+        custom_headers: { $ref: '#/components/schemas/CustomHeaders' }
+    DestinationUpdate:
+      type: object
+      properties:
+        name: { type: string, maxLength: 255 }
+        url: { type: string, maxLength: 2048 }
+        http_method: { $ref: '#/components/schemas/HttpMethod' }
+        timeout_seconds: { type: integer, minimum: 1, maximum: 30 }
+        max_attempts: { type: integer, minimum: 1, maximum: 7 }
+        rate_limit_per_second: { type: [integer, 'null'], minimum: 1 }
+        custom_headers: { $ref: '#/components/schemas/CustomHeaders' }
+    DestinationResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Destination' }
+    DestinationPage:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Destination' } }
+        links: { $ref: '#/components/schemas/Links' }
+        meta: { $ref: '#/components/schemas/CursorMeta' }
+
+    Filter:
+      type: [object, 'null']
+      description: |
+        A group, `{"all": [...]}` or `{"any": [...]}`, of rules and nested groups (at most 5 deep, 100 items).
+        A rule is `{"path": "body.type", "op": "eq", "value": "invoice.paid"}`. Paths are `body`, `body.<key>...`
+        or `headers.<name>`. Operators: eq, neq, in (value is a list), exists (no value), starts_with (value is a
+        string). `null` delivers every event.
+      example:
+        all:
+          - { path: body.type, op: in, value: [invoice.paid, invoice.failed] }
+          - { path: headers.x-env, op: eq, value: live }
+    Connection:
+      type: object
+      properties:
+        id: { type: integer }
+        source_id: { type: string }
+        destination_id: { type: string }
+        filter: { $ref: '#/components/schemas/Filter' }
+        is_active: { type: boolean }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    ConnectionInput:
+      type: object
+      required: [source_id, destination_id]
+      properties:
+        source_id: { type: string }
+        destination_id: { type: string }
+        filter: { $ref: '#/components/schemas/Filter' }
+        is_active: { type: boolean, default: true }
+    ConnectionResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Connection' }
+    ConnectionPage:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Connection' } }
+        links: { $ref: '#/components/schemas/Links' }
+        meta: { $ref: '#/components/schemas/CursorMeta' }
+
+    Event:
+      type: object
+      properties:
+        id: { type: string }
+        source_id: { type: string }
+        idempotency_key: { type: string }
+        method: { type: string }
+        content_type: { type: [string, 'null'] }
+        size_bytes: { type: integer }
+        source_ip: { type: [string, 'null'] }
+        received_at: { $ref: '#/components/schemas/Timestamp' }
+        headers:
+          type: object
+          description: The received headers, without Authorization, Cookie and Proxy-Authorization
+          additionalProperties: { type: array, items: { type: string } }
+    EventDetail:
+      allOf:
+        - $ref: '#/components/schemas/Event'
+        - type: object
+          properties:
+            body: { type: string, description: 'The exact body: text, or base64 when body_encoding is base64' }
+            body_encoding: { type: string, enum: [utf8, base64] }
+            deliveries: { type: array, items: { $ref: '#/components/schemas/Delivery' } }
+    EventPage:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Event' } }
+        links: { $ref: '#/components/schemas/Links' }
+        meta: { $ref: '#/components/schemas/CursorMeta' }
+
+    DeliveryStatus:
+      type: string
+      enum: [pending, in_flight, succeeded, retry_scheduled, failed, cancelled]
+    Delivery:
+      type: object
+      properties:
+        id: { type: string }
+        event_id: { type: string }
+        destination_id: { type: string }
+        status: { $ref: '#/components/schemas/DeliveryStatus' }
+        attempt_count: { type: integer }
+        next_attempt_at: { $ref: '#/components/schemas/NullableTimestamp' }
+        last_status_code: { type: [integer, 'null'] }
+        last_error: { type: [string, 'null'] }
+        delivered_at: { $ref: '#/components/schemas/NullableTimestamp' }
+        is_replay: { type: boolean }
+        replay_of_id: { type: [string, 'null'] }
+        replayed_by_user_id: { type: [integer, 'null'] }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
+    DeliveryAttempt:
+      type: object
+      properties:
+        attempt_number: { type: integer }
+        attempted_at: { $ref: '#/components/schemas/Timestamp' }
+        request_headers:
+          type: object
+          description: The headers sent, with custom header values shown as "[redacted]"
+          additionalProperties: { type: string }
+        response_status: { type: [integer, 'null'] }
+        response_headers:
+          type: [object, 'null']
+          additionalProperties: { type: array, items: { type: string } }
+        response_body_snippet: { type: [string, 'null'], description: The first 4 KB of the response body }
+        duration_ms: { type: [integer, 'null'] }
+        error: { type: [string, 'null'] }
+    DeliveryDetail:
+      allOf:
+        - $ref: '#/components/schemas/Delivery'
+        - type: object
+          properties:
+            attempts: { type: array, items: { $ref: '#/components/schemas/DeliveryAttempt' } }
+    DeliveryResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Delivery' }
+    DeliveryPage:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Delivery' } }
+        links: { $ref: '#/components/schemas/Links' }
+        meta: { $ref: '#/components/schemas/CursorMeta' }
+
+    DeliveryFilters:
+      type: object
+      properties:
+        source_id: { type: string }
+        destination_id: { type: string }
+        status: { $ref: '#/components/schemas/DeliveryStatus' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+    BulkReplay:
+      type: object
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [running, finished, cancelled] }
+        filters: { $ref: '#/components/schemas/DeliveryFilters' }
+        total: { type: integer, description: Deliveries being replayed }
+        progress: { type: integer, minimum: 0, maximum: 100, description: Percentage of replays created }
+        user_id: { type: [integer, 'null'] }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        cancelled_at: { $ref: '#/components/schemas/NullableTimestamp' }
+        finished_at: { $ref: '#/components/schemas/NullableTimestamp' }
+    BulkReplayResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/BulkReplay' }
