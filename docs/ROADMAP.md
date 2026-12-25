@@ -246,13 +246,13 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 8 — MongoDB payload store and retention
 **Goal:** move large payloads out of PostgreSQL and clean up old data.
 
-- [ ] Add MongoDB to Sail and `mongodb/laravel-mongodb`
-- [ ] A `PayloadStore` interface with `PostgresPayloadStore` (current behaviour) and `MongoPayloadStore`; choose with `config('gateway.payload_store')`
-- [ ] Mongo collection `payloads`: `_id` (event ulid), `team_id`, `headers`, `body`, `received_at`; TTL index on `received_at` using `retention_days`
-- [ ] `events.payload_ref` points to the Mongo document; `events.body` becomes nullable
-- [ ] Command `payloads:migrate-to-mongo` that moves existing bodies in chunks, can be stopped and resumed, and verifies the sha256 of each body after copying
-- [ ] Retention command for PostgreSQL rows: delete `delivery_attempts` and finished `deliveries` older than `retention_days`, in chunks, scheduled daily
-- [ ] Replay of an event whose payload has expired → clear error message, not a crash
+- [x] Add MongoDB to Sail and `mongodb/laravel-mongodb`
+- [x] A `PayloadStore` interface with `PostgresPayloadStore` (current behaviour) and `MongoPayloadStore`; choose with `config('gateway.payload_store')`
+- [x] Mongo collection `payloads`: `_id` (event ulid), `team_id`, `headers`, `body`, `received_at`; TTL index on `received_at` using `retention_days`
+- [x] `events.payload_ref` points to the Mongo document; `events.body` becomes nullable
+- [x] Command `payloads:migrate-to-mongo` that moves existing bodies in chunks, can be stopped and resumed, and verifies the sha256 of each body after copying
+- [x] Retention command for PostgreSQL rows: delete `delivery_attempts` and finished `deliveries` older than `retention_days`, in chunks, scheduled daily
+- [x] Replay of an event whose payload has expired → clear error message, not a crash
 
 **Tests**
 - Both payload stores pass the same contract test suite
