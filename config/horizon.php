@@ -97,7 +97,10 @@ return [
     */
 
     'waits' => [
+        'redis:ingest-routing' => 10,
         'redis:default' => 60,
+        'redis:deliveries' => 60,
+        'redis:replays' => 300,
     ],
 
     /*
@@ -197,11 +200,26 @@ return [
     */
 
     'defaults' => [
-        'supervisor-1' => [
+        // Routing has its own workers, so slow destinations cannot hold up new events. It
+        // also sends the team emails, which are on the default queue.
+        'routing' => [
             'connection' => 'redis',
-            'queue' => ['default'],
-            'balance' => 'auto',
-            'autoScalingStrategy' => 'time',
+            'queue' => ['ingest-routing', 'default'],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
+
+        // Every worker takes deliveries first and replays only when no delivery waits.
+        'delivery' => [
+            'connection' => 'redis',
+            'queue' => ['deliveries', 'replays'],
+            'balance' => false,
             'maxProcesses' => 1,
             'maxTime' => 0,
             'maxJobs' => 0,
@@ -214,15 +232,19 @@ return [
 
     'environments' => [
         'production' => [
-            'supervisor-1' => [
+            'routing' => [
+                'maxProcesses' => 3,
+            ],
+            'delivery' => [
                 'maxProcesses' => 10,
-                'balanceMaxShift' => 1,
-                'balanceCooldown' => 3,
             ],
         ],
 
         'local' => [
-            'supervisor-1' => [
+            'routing' => [
+                'maxProcesses' => 1,
+            ],
+            'delivery' => [
                 'maxProcesses' => 3,
             ],
         ],

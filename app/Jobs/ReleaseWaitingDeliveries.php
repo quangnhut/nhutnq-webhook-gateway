@@ -10,7 +10,10 @@ class ReleaseWaitingDeliveries implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public string $destinationId) {}
+    public function __construct(public string $destinationId)
+    {
+        $this->onQueue('deliveries');
+    }
 
     public function handle(ReleaseWaitingDeliveriesAction $releaseWaitingDeliveries): void
     {

@@ -15,7 +15,10 @@ class DeliverWebhook implements ShouldQueue
      */
     public int $tries = 1;
 
-    public function __construct(public string $deliveryId, public bool $probe = false) {}
+    public function __construct(public string $deliveryId, public bool $probe = false)
+    {
+        $this->onQueue('deliveries');
+    }
 
     public function handle(AttemptDelivery $attemptDelivery): void
     {
