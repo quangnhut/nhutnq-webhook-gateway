@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Actions\Deliveries;
+
+use App\Enums\DeliveryStatus;
+use App\Models\Delivery;
+use App\Models\Destination;
+use App\Models\Event;
+use App\Support\BlockedAddressException;
+use App\Support\OnlyPublicHosts;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+
+/**
+ * Send one HTTP request for a delivery and record the outcome.
+ */
+class AttemptDelivery
+{
+    public function __construct(private OnlyPublicHosts $onlyPublicHosts) {}
+
+    public function handle(string $deliveryId): void
+    {
+        $delivery = $this->claim($deliveryId);
+
+        if ($delivery === null) {
+            return;
+        }
+
+        $event = $delivery->event;
+        $destination = $delivery->destination;
+        $contentType = $event->content_type ?? 'application/octet-stream';
+        $headers = $this->requestHeaders($event, $destination);
+
+        $response = null;
+        $error = null;
+        $startedAt = hrtime(true);
+
+        try {
+            $response = Http::withoutRedirecting()
+                ->timeout($destination->timeout_seconds)
+                ->withMiddleware($this->onlyPublicHosts)
+                ->withHeaders($headers)
+                ->withBody($event->body, $contentType)
+                ->send($destination->http_method->value, $destination->url);
+        } catch (ConnectionException|BlockedAddressException $exception) {
+            $error = $exception->getMessage();
+        }
+
+        $this->record($delivery, ['Content-Type' => $contentType] + $headers, $response, $error, intdiv(hrtime(true) - $startedAt, 1_000_000));
+    }
+
+    /**
+     * Mark the delivery in flight, unless another worker already has it or it is finished.
+     */
+    private function claim(string $deliveryId): ?Delivery
+    {
+        return DB::transaction(function () use ($deliveryId) {
+            $delivery = Delivery::query()->lockForUpdate()->find($deliveryId);
+
+            if ($delivery === null || ! in_array($delivery->status, [DeliveryStatus::Pending, DeliveryStatus::RetryScheduled], true)) {
+                return null;
+            }
+
+            $delivery->update(['status' => DeliveryStatus::InFlight]);
+
+            return $delivery;
+        });
+    }
+
+    /**
+     * The custom headers, then the signing headers, which custom headers cannot replace.
+     *
+     * @return array<string, string>
+     */
+    private function requestHeaders(Event $event, Destination $destination): array
+    {
+        $timestamp = now()->getTimestamp();
+        $secrets = array_filter([$destination->signing_secret, $destination->previous_signing_secret]);
+
+        return array_merge($destination->custom_headers ?? [], [
+            'webhook-id' => $event->id,
+            'webhook-timestamp' => (string) $timestamp,
+            'webhook-signature' => implode(' ', array_map(
+                fn (string $secret) => $this->sign($secret, "{$event->id}.{$timestamp}.{$event->body}"),
+                $secrets,
+            )),
+        ]);
+    }
+
+    /**
+     * A Standard Webhooks signature: the key is the base64 part of the "whsec_" secret.
+     */
+    private function sign(string $secret, string $content): string
+    {
+        $key = base64_decode(Str::after($secret, 'whsec_'));
+
+        return 'v1,'.base64_encode(hash_hmac('sha256', $content, $key, true));
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     */
+    private function record(Delivery $delivery, array $headers, ?Response $response, ?string $error, int $durationMs): void
+    {
+        $succeeded = $response?->successful() ?? false;
+        $status = $response?->status();
+
+        if ($response !== null && ! $succeeded) {
+            $error = "The destination responded with HTTP {$status}.";
+        }
+
+        DB::transaction(function () use ($delivery, $headers, $response, $error, $durationMs, $succeeded, $status) {
+            $attemptNumber = $delivery->attempt_count + 1;
+
+            $delivery->attempts()->create([
+                'attempt_number' => $attemptNumber,
+                'request_headers' => $this->withoutSecrets($headers, $delivery->destination),
+                'response_status' => $status,
+                'response_headers' => $response === null ? null : $this->scrubHeaders($response->headers()),
+                'response_body_snippet' => $response === null ? null : $this->snippet($response->body()),
+                'duration_ms' => $durationMs,
+                'error' => $error,
+                'attempted_at' => now(),
+            ]);
+
+            $delivery->update([
+                'status' => $succeeded ? DeliveryStatus::Succeeded : DeliveryStatus::Failed,
+                'attempt_count' => $attemptNumber,
+                'last_status_code' => $status,
+                'last_error' => $error,
+                'delivered_at' => $succeeded ? now() : null,
+            ]);
+        });
+    }
+
+    /**
+     * Replace the values of the destination's custom headers, which may hold credentials.
+     *
+     * @param  array<string, string>  $headers
+     * @return array<string, string>
+     */
+    private function withoutSecrets(array $headers, Destination $destination): array
+    {
+        foreach (array_keys($destination->custom_headers ?? []) as $name) {
+            $headers[$name] = '[redacted]';
+        }
+
+        return $headers;
+    }
+
+    /**
+     * @param  array<string, array<int, string>>  $headers
+     * @return array<string, array<int, string>>
+     */
+    private function scrubHeaders(array $headers): array
+    {
+        return array_map(fn (array $values) => array_map($this->toText(...), $values), $headers);
+    }
+
+    private function snippet(string $body): string
+    {
+        return $this->toText(substr($body, 0, config('gateway.response_snippet_bytes')));
+    }
+
+    /**
+     * Make bytes storable in a text or JSON column: valid UTF-8 without null bytes.
+     */
+    private function toText(string $value): string
+    {
+        return str_replace("\0", '', mb_scrub($value, 'UTF-8'));
+    }
+}
