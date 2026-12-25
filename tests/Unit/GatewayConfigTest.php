@@ -9,6 +9,7 @@ test('gateway config has the roadmap defaults', function () {
         'response_snippet_bytes' => 4096,
         'retention_days' => 30,
         'circuit_breaker_threshold' => 20,
+        'circuit_release_per_second' => 5,
         'local_allowed_hosts' => [],
     ]);
 });

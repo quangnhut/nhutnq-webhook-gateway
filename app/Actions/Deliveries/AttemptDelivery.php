@@ -3,6 +3,7 @@
 namespace App\Actions\Deliveries;
 
 use App\Enums\DeliveryStatus;
+use App\Enums\DestinationStatus;
 use App\Jobs\DeliverWebhook;
 use App\Models\Delivery;
 use App\Models\Destination;
@@ -26,13 +27,16 @@ class AttemptDelivery
         private FinishAttempt $finishAttempt,
     ) {}
 
-    public function handle(string $deliveryId): void
+    /**
+     * @param  bool  $probe  Send even though the destination's circuit is open, to test whether it has recovered.
+     */
+    public function handle(string $deliveryId, bool $probe = false): void
     {
         if ($this->overRateLimit($deliveryId)) {
             return;
         }
 
-        $delivery = $this->claim($deliveryId);
+        $delivery = $this->claim($deliveryId, $probe);
 
         if ($delivery === null) {
             return;
@@ -113,13 +117,22 @@ class AttemptDelivery
 
     /**
      * Mark the delivery in flight, unless another worker already has it or it is finished.
+     * While the destination is not active, the delivery waits as pending instead.
      */
-    private function claim(string $deliveryId): ?Delivery
+    private function claim(string $deliveryId, bool $probe): ?Delivery
     {
-        return DB::transaction(function () use ($deliveryId) {
+        return DB::transaction(function () use ($deliveryId, $probe) {
             $delivery = Delivery::query()->lockForUpdate()->find($deliveryId);
 
             if ($delivery === null || ! $this->isSendable($delivery)) {
+                return null;
+            }
+
+            $destinationStatus = $delivery->destination->status;
+
+            if ($destinationStatus !== DestinationStatus::Active && ! ($probe && $destinationStatus === DestinationStatus::CircuitOpen)) {
+                $delivery->update(['status' => DeliveryStatus::Pending, 'next_attempt_at' => null]);
+
                 return null;
             }
 

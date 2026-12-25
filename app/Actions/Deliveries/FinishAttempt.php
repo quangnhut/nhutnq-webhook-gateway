@@ -3,8 +3,11 @@
 namespace App\Actions\Deliveries;
 
 use App\Enums\DeliveryStatus;
+use App\Enums\DestinationStatus;
 use App\Jobs\DeliverWebhook;
+use App\Jobs\ReleaseWaitingDeliveries;
 use App\Models\Delivery;
+use App\Models\Destination;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,7 +54,40 @@ class FinishAttempt
             if ($nextAttemptAt !== null) {
                 DeliverWebhook::dispatch($delivery->id)->delay($nextAttemptAt)->afterCommit();
             }
+
+            $succeeded ? $this->recordSuccess($delivery->destination_id) : $this->recordFailure($delivery->destination_id);
         });
+    }
+
+    /**
+     * Reset the failure count, and close the circuit if it was open: this was its probe.
+     */
+    private function recordSuccess(string $destinationId): void
+    {
+        Destination::query()->whereKey($destinationId)->where('consecutive_failures', '>', 0)->update(['consecutive_failures' => 0]);
+
+        $closed = Destination::query()
+            ->whereKey($destinationId)
+            ->where('status', DestinationStatus::CircuitOpen)
+            ->update(['status' => DestinationStatus::Active, 'circuit_opened_at' => null]);
+
+        if ($closed === 1) {
+            ReleaseWaitingDeliveries::dispatch($destinationId)->afterCommit();
+        }
+    }
+
+    /**
+     * Count the failure, and open the circuit when the destination reaches the threshold.
+     */
+    private function recordFailure(string $destinationId): void
+    {
+        Destination::query()->whereKey($destinationId)->increment('consecutive_failures');
+
+        Destination::query()
+            ->whereKey($destinationId)
+            ->where('status', DestinationStatus::Active)
+            ->where('consecutive_failures', '>=', config('gateway.circuit_breaker_threshold'))
+            ->update(['status' => DestinationStatus::CircuitOpen, 'circuit_opened_at' => now()]);
     }
 
     /**
