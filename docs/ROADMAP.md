@@ -266,14 +266,14 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 9 — Production hardening
 **Goal:** ready to run for real users.
 
-- [ ] Security review against `CLAUDE.md` rules; list any violation found and fix it
-- [ ] Production Docker image (multi-stage, non-root user, PHP OPcache), plus `docker-compose.prod.yml` with app, Horizon, scheduler, Reverb, Postgres, Redis, Mongo
-- [ ] Health endpoint `/up` that checks DB, Redis and the queue backlog
-- [ ] Laravel Pulse for slow requests, slow jobs, queue sizes
-- [ ] Structured JSON logs with `event_id` and `delivery_id` in the log context
-- [ ] k6 load test script in `tests/load/ingest.js`: 200 requests/second for 5 minutes against ingest, 2 destinations (one fast, one returning 500). Record p95 ingest latency, queue lag and error rate in `docs/load-test.md`.
-- [ ] Fix the biggest bottleneck the load test finds, and re-run it
-- [ ] Backup plan for Postgres and Mongo documented in `docs/operations.md`
+- [x] Security review against `CLAUDE.md` rules; list any violation found and fix it
+- [x] Production Docker image (multi-stage, non-root user, PHP OPcache), plus `docker-compose.prod.yml` with app, Horizon, scheduler, Reverb, Postgres, Redis, Mongo
+- [x] Health endpoint `/up` that checks DB, Redis and the queue backlog
+- [x] Laravel Pulse for slow requests, slow jobs, queue sizes
+- [x] Structured JSON logs with `event_id` and `delivery_id` in the log context
+- [x] k6 load test script in `tests/load/ingest.js`: 200 requests/second for 5 minutes against ingest, 2 destinations (one fast, one returning 500). Record p95 ingest latency, queue lag and error rate in `docs/load-test.md`.
+- [x] Fix the biggest bottleneck the load test finds, and re-run it
+- [x] Backup plan for Postgres and Mongo documented in `docs/operations.md`
 - [ ] Point your uptime monitor at `/up`
 
 **Targets:** ingest p95 under 100 ms at 200 req/s; zero lost events; deliveries to the fast destination within 5 seconds.
