@@ -67,6 +67,24 @@ test('a body that is not UTF-8 is returned in base64', function () {
         ->assertJsonPath('data.body_encoding', 'base64');
 });
 
+test('a body kept in mongodb is returned, and an expired one is null', function () {
+    $payloads = emptyMongoPayloads();
+    $kept = moveToMongo(Event::factory()->for($this->source)->create(['team_id' => $this->team->id, 'body' => '{"kept":true}']));
+    $expired = moveToMongo(Event::factory()->for($this->source)->create(['team_id' => $this->team->id]));
+    $payloads->deleteOne(['_id' => $expired->id]);
+
+    withApiToken($this->token)->getJson('/api/v1/events/'.$kept->id)
+        ->assertOk()
+        ->assertJsonPath('data.body', '{"kept":true}')
+        ->assertJsonPath('data.body_encoding', 'utf8');
+
+    withApiToken($this->token)->getJson('/api/v1/events/'.$expired->id)
+        ->assertOk()
+        ->assertJsonPath('data.id', $expired->id)
+        ->assertJsonPath('data.body', null)
+        ->assertJsonPath('data.body_encoding', null);
+});
+
 test('another team\'s event is not found', function () {
     withApiToken($this->token)->getJson('/api/v1/events/'.$this->otherEvent->id)->assertNotFound();
 });

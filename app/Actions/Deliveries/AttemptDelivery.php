@@ -9,6 +9,7 @@ use App\Jobs\DeliverWebhook;
 use App\Models\Delivery;
 use App\Models\Destination;
 use App\Models\Event;
+use App\Payloads\EventPayloads;
 use App\Support\BlockedAddressException;
 use App\Support\OnlyPublicHosts;
 use Illuminate\Http\Client\ConnectionException;
@@ -26,6 +27,7 @@ class AttemptDelivery
     public function __construct(
         private OnlyPublicHosts $onlyPublicHosts,
         private FinishAttempt $finishAttempt,
+        private EventPayloads $payloads,
     ) {}
 
     /**
@@ -44,9 +46,17 @@ class AttemptDelivery
         }
 
         $event = $delivery->event;
+        $body = $this->payloads->body($event);
+
+        if ($body === null) {
+            $this->failWithoutPayload($delivery);
+
+            return;
+        }
+
         $destination = $delivery->destination;
         $contentType = $event->content_type ?? 'application/octet-stream';
-        $headers = $this->requestHeaders($event, $destination);
+        $headers = $this->requestHeaders($event, $body, $destination);
 
         $response = null;
         $error = null;
@@ -58,7 +68,7 @@ class AttemptDelivery
                 ->timeout($destination->timeout_seconds)
                 ->withMiddleware($this->onlyPublicHosts)
                 ->withHeaders($headers)
-                ->withBody($event->body, $contentType)
+                ->withBody($body, $contentType)
                 ->send($destination->http_method->value, $destination->url);
         } catch (ConnectionException $exception) {
             // Refused connections, DNS failures and timeouts.
@@ -85,6 +95,21 @@ class AttemptDelivery
             'duration_ms' => $durationMs,
             'error' => $error,
         ], $succeeded, $retryable, $response === null ? null : $this->retryAfterSeconds($response));
+    }
+
+    /**
+     * The event's payload has expired, so there is nothing to send. This is not an attempt and is not the
+     * destination's fault, so its failure count is left alone.
+     */
+    private function failWithoutPayload(Delivery $delivery): void
+    {
+        $delivery->update([
+            'status' => DeliveryStatus::Failed,
+            'next_attempt_at' => null,
+            'last_error' => __('The event\'s payload has expired, so it cannot be sent.'),
+        ]);
+
+        DeliveryStatusChanged::dispatch($delivery->team_id, $delivery->id, DeliveryStatus::Failed);
     }
 
     /**
@@ -149,7 +174,7 @@ class AttemptDelivery
      *
      * @return array<string, string>
      */
-    private function requestHeaders(Event $event, Destination $destination): array
+    private function requestHeaders(Event $event, string $body, Destination $destination): array
     {
         $timestamp = now()->getTimestamp();
         $secrets = array_filter([$destination->signing_secret, $destination->previous_signing_secret]);
@@ -158,7 +183,7 @@ class AttemptDelivery
             'webhook-id' => $event->id,
             'webhook-timestamp' => (string) $timestamp,
             'webhook-signature' => implode(' ', array_map(
-                fn (string $secret) => $this->sign($secret, "{$event->id}.{$timestamp}.{$event->body}"),
+                fn (string $secret) => $this->sign($secret, "{$event->id}.{$timestamp}.{$body}"),
                 $secrets,
             )),
         ]);

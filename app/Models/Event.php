@@ -24,7 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string $idempotency_key
  * @property string $method
  * @property array<string, mixed> $headers
- * @property string $body
+ * @property string|null $body
  * @property string|null $content_type
  * @property int $size_bytes
  * @property string|null $source_ip

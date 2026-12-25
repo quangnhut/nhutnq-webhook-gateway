@@ -9,6 +9,7 @@ use App\Jobs\DeliverWebhook;
 use App\Models\Connection;
 use App\Models\Delivery;
 use App\Models\Event;
+use App\Payloads\EventPayloads;
 use App\Support\EventFilter;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,10 @@ use Illuminate\Support\Facades\DB;
  */
 class RouteEventAction
 {
-    public function __construct(private EventFilter $filter) {}
+    public function __construct(
+        private EventFilter $filter,
+        private EventPayloads $payloads,
+    ) {}
 
     public function handle(string $eventId): void
     {
@@ -35,8 +39,10 @@ class RouteEventAction
             ->with('destination')
             ->get();
 
+        $body = $this->payloads->body($event);
+
         foreach ($connections as $connection) {
-            if (! $this->filter->matches($connection->filter, $event)) {
+            if (! $this->filter->matches($connection->filter, $body, $event->headers)) {
                 continue;
             }
 

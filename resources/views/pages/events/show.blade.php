@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\Event;
+use App\Payloads\EventPayloads;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component {
@@ -20,23 +22,32 @@ new class extends Component {
     }
 
     /**
+     * The body as stored, or null when the payload has expired.
+     */
+    #[Computed]
+    public function body(): ?string
+    {
+        return app(EventPayloads::class)->body($this->event);
+    }
+
+    /**
      * The body as stored, with bytes that are not valid UTF-8 replaced so it can be shown.
      */
     public function rawBody(): string
     {
-        return mb_scrub($this->event->body, 'UTF-8');
+        return mb_scrub((string) $this->body, 'UTF-8');
     }
 
     /**
-     * The body re-indented for reading, or null when it is not JSON.
+     * The body re-indented for reading, or null when it is not JSON or has expired.
      */
     public function prettyBody(): ?string
     {
-        if (! json_validate($this->event->body)) {
+        if ($this->body === null || ! json_validate($this->body)) {
             return null;
         }
 
-        return json_encode(json_decode($this->event->body), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION) ?: null;
+        return json_encode(json_decode($this->body), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION) ?: null;
     }
 
     public function render()
@@ -82,14 +93,18 @@ new class extends Component {
             @endif
         </div>
 
-        @unless (mb_check_encoding($event->body, 'UTF-8'))
-            <flux:text class="text-sm">{{ __('The body is not valid UTF-8 text. Bytes that cannot be shown are replaced.') }}</flux:text>
-        @endunless
+        @if ($this->body === null)
+            <flux:text class="text-sm" data-test="payload-expired">{{ __('The payload of this event has expired. Its headers and deliveries are kept, but it can no longer be shown or sent again.') }}</flux:text>
+        @else
+            @unless (mb_check_encoding($this->body, 'UTF-8'))
+                <flux:text class="text-sm">{{ __('The body is not valid UTF-8 text. Bytes that cannot be shown are replaced.') }}</flux:text>
+            @endunless
 
-        @if ($prettyBody !== null)
-            <pre x-show="! raw" class="max-h-[32rem] overflow-auto rounded-lg bg-zinc-100 p-4 font-mono text-xs dark:bg-zinc-800" data-test="pretty-body">{{ $prettyBody }}</pre>
+            @if ($prettyBody !== null)
+                <pre x-show="! raw" class="max-h-[32rem] overflow-auto rounded-lg bg-zinc-100 p-4 font-mono text-xs dark:bg-zinc-800" data-test="pretty-body">{{ $prettyBody }}</pre>
+            @endif
+            <pre x-show="raw" @if ($prettyBody !== null) x-cloak @endif class="max-h-[32rem] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-zinc-100 p-4 font-mono text-xs dark:bg-zinc-800" data-test="raw-body">{{ $this->rawBody() }}</pre>
         @endif
-        <pre x-show="raw" @if ($prettyBody !== null) x-cloak @endif class="max-h-[32rem] overflow-auto whitespace-pre-wrap break-all rounded-lg bg-zinc-100 p-4 font-mono text-xs dark:bg-zinc-800" data-test="raw-body">{{ $this->rawBody() }}</pre>
     </div>
 
     <div class="space-y-4">

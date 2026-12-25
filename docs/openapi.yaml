@@ -812,8 +812,8 @@ components:
         - $ref: '#/components/schemas/Event'
         - type: object
           properties:
-            body: { type: string, description: 'The exact body: text, or base64 when body_encoding is base64' }
-            body_encoding: { type: string, enum: [utf8, base64] }
+            body: { type: [string, 'null'], description: 'The exact body: text, or base64 when body_encoding is base64. Null when the payload has expired' }
+            body_encoding: { type: [string, 'null'], enum: [utf8, base64, null] }
             deliveries: { type: array, items: { $ref: '#/components/schemas/Delivery' } }
     EventPage:
       type: object

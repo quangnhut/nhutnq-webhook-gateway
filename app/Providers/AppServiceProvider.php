@@ -4,8 +4,12 @@ namespace App\Providers;
 
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Models\PersonalAccessToken;
+use App\Payloads\MongoPayloadStore;
+use App\Payloads\PayloadStore;
+use App\Payloads\PostgresPayloadStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +26,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(PayloadStore::class, fn (Application $app) => match (config('gateway.payload_store')) {
+            'mongo' => $app->make(MongoPayloadStore::class),
+            default => $app->make(PostgresPayloadStore::class),
+        });
     }
 
     /**

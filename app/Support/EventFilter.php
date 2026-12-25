@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\Event;
 use JsonException;
 use stdClass;
 
@@ -12,7 +11,7 @@ use stdClass;
  * A filter is a group, {"all": [...]} or {"any": [...]}, whose items are rules or
  * other groups. A rule is {"path": "body.type", "op": "eq", "value": "invoice.paid"}.
  * Paths start with "body." (the decoded JSON body) or "headers." (header names are
- * case-insensitive). When the body is not JSON, every body rule is false.
+ * case-insensitive). When the body is not JSON, or there is no body, every body rule is false.
  */
 class EventFilter
 {
@@ -28,14 +27,15 @@ class EventFilter
 
     /**
      * @param  array<string, mixed>|null  $filter
+     * @param  array<string, mixed>  $headers
      */
-    public function matches(?array $filter, Event $event): bool
+    public function matches(?array $filter, ?string $body, array $headers): bool
     {
         if ($filter === null) {
             return true;
         }
 
-        return $this->matchesNode($filter, $this->decodeBody($event->body), $event->headers);
+        return $this->matchesNode($filter, $body === null ? $this->missing : $this->decodeBody($body), $headers);
     }
 
     /**

@@ -49,6 +49,26 @@ test('a body that is not JSON is shown raw, with invalid bytes replaced', functi
         ->assertSee('not valid UTF-8');
 });
 
+test('a body kept in mongodb is shown, and an expired one says so', function () {
+    $payloads = emptyMongoPayloads();
+    $kept = moveToMongo(Event::factory()->create(['team_id' => $this->team->id, 'body' => '{"kept":"from mongo"}']));
+    $expired = moveToMongo(Event::factory()->create(['team_id' => $this->team->id, 'body' => '{"gone":"from mongo"}']));
+    $payloads->deleteOne(['_id' => $expired->id]);
+
+    $this->actingAs($this->member)
+        ->get(route('events.show', ['current_team' => $this->team, 'event' => $kept]))
+        ->assertOk()
+        ->assertSee('from mongo')
+        ->assertDontSee('data-test="payload-expired"', false);
+
+    $this->actingAs($this->member)
+        ->get(route('events.show', ['current_team' => $this->team, 'event' => $expired]))
+        ->assertOk()
+        ->assertSee('data-test="payload-expired"', false)
+        ->assertSee('The payload of this event has expired.')
+        ->assertDontSee('data-test="raw-body"', false);
+});
+
 test('an event of another team is not found', function () {
     $otherEvent = Event::factory()->create();
 

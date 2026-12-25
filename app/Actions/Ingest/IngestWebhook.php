@@ -5,6 +5,7 @@ namespace App\Actions\Ingest;
 use App\Jobs\RouteEvent;
 use App\Models\Event;
 use App\Models\Source;
+use App\Payloads\PayloadStore;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,8 @@ class IngestWebhook
      * Longest idempotency header value that is accepted (the column holds 255 characters).
      */
     private const MAX_IDEMPOTENCY_KEY_LENGTH = 255;
+
+    public function __construct(private PayloadStore $payloads) {}
 
     /**
      * Verify, store and queue one received webhook. Makes no outbound HTTP calls.
@@ -61,14 +64,13 @@ class IngestWebhook
                     'idempotency_key' => $idempotencyKey,
                     'method' => $request->getMethod(),
                     'headers' => $this->storedHeaders($request),
-                    'body' => $body,
                     'content_type' => $request->header('Content-Type'),
                     'size_bytes' => strlen($body),
                     'source_ip' => $request->ip(),
                     'received_at' => now(),
                 ]);
                 $event->team_id = $source->team_id;
-                $event->save();
+                $this->payloads->put($event, $body);
 
                 RouteEvent::dispatch($event->id)->afterCommit();
 

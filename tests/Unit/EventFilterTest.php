@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Event;
 use App\Support\EventFilter;
 
 /**
@@ -9,9 +8,7 @@ use App\Support\EventFilter;
  */
 function filterMatches(?array $filter, string $body, array $headers = []): bool
 {
-    $event = new Event(['body' => $body, 'headers' => $headers]);
-
-    return app(EventFilter::class)->matches($filter, $event);
+    return app(EventFilter::class)->matches($filter, $body, $headers);
 }
 
 function filterRule(string $path, string $op, mixed $value = null): array
