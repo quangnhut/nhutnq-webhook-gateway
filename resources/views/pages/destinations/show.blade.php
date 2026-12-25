@@ -5,6 +5,7 @@ use App\Enums\HttpMethod;
 use App\Livewire\Forms\DestinationForm;
 use App\Models\Destination;
 use Flux\Flux;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -59,7 +60,7 @@ new class extends Component {
     {
         Gate::authorize('update', $this->destination);
 
-        $this->revealedSecret = $rotateSigningSecret->handle($this->destination);
+        $this->revealedSecret = $rotateSigningSecret->handle($this->destination, Auth::user());
 
         $this->dispatch('close-modal', name: 'rotate-secret');
     }

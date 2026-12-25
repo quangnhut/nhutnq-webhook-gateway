@@ -5,6 +5,7 @@ use App\Enums\SourceVerifier;
 use App\Livewire\Forms\SourceForm;
 use App\Models\Source;
 use Flux\Flux;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
@@ -36,7 +37,7 @@ new class extends Component {
     {
         Gate::authorize('update', $this->source);
 
-        $rotateIngestToken->handle($this->source);
+        $rotateIngestToken->handle($this->source, Auth::user());
 
         $this->dispatch('close-modal', name: 'rotate-token');
 
