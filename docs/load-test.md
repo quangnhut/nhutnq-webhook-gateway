@@ -119,3 +119,83 @@ What this shows:
 
    It shares the routing workers and comes after `ingest-routing`, so it grows until routing catches
    up. That delays failure emails and the live view under load.
+
+## The fix: one insert per event for routing
+
+Routing used to insert each delivery in its own transaction, so it paid one commit per matching
+connection. [RouteEventAction](../app/Actions/Events/RouteEventAction.php) now inserts all of an event's
+deliveries in one statement, `insert … on conflict do nothing`, which costs one commit. Conflicts still
+skip destinations that an earlier run of the job already routed. It then queues a job only for the rows it
+created, and only for active destinations.
+
+## Run 2: after the fix
+
+Same settings as run 1.
+
+| Measure | Run 1 | Run 2 |
+| --- | --- | --- |
+| Requests accepted | 44,079 (145/s) | 40,738 (134/s) |
+| Ingest errors | 0.00% | 0.00% |
+| Ingest p95 | 3.61 s | 3.70 s |
+| Events lost | 0 | 0 |
+| Routing drain rate, after k6 stopped | ~22 events/s | **~43 events/s** |
+| Fast deliveries made in the 10 minutes | 11,744 | **21,524** |
+| Fast receiver, p50 / p95 time to delivered | 303 s / 511 s | 292 s / 443 s |
+
+Routing throughput doubled. It is still below the arrival rate, so delivery times are still minutes, and
+ingest did not change.
+
+## Diagnosis: where an ingest request spends its time
+
+Each step of an ingest was timed inside the app container: first idle, then while k6 sent 200
+requests a second.
+
+| Step | Idle, median | Under load, median (max) |
+| --- | --- | --- |
+| Source lookup | 1.5 ms | 3.2 ms (22 ms) |
+| Event insert and commit | **52 ms** | **75 ms (214 ms)** |
+| MongoDB payload write | 1.5 ms | 2.3 ms (10 ms) |
+| Redis queue push | 0.3 ms | 1.3 ms (47 ms) |
+| `GET /up` (no database write) | 12 ms | **2.6 s** |
+
+Under load, `pg_stat_activity` showed 31 sessions waiting on the `WALWrite` lock behind a single
+`WalSync`.
+
+So an ingest request holds a PHP thread for one commit, 50 to 200 ms. FrankenPHP has 24 threads, and
+24 threads at that pace serve about 130 to 150 requests a second. Beyond that, requests queue for a
+thread, which is why even `/up` took seconds. The app container used about 3 of its 12 CPUs, so CPU was
+not the limit.
+
+**Run 3, diagnostic only:** 2 minutes with `synchronous_commit = off`, set back on afterwards.
+- Routing drained at about 200 events a second.
+- Ingest latency did not improve: 130/s, p95 3.87 s.
+
+So without the flush, routing keeps up. Ingest still queues on WAL writes to the same slow volume, and
+on CPU that now goes to faster routing and broadcasting.
+
+## Conclusions
+
+| Target | Result on this machine |
+| --- | --- |
+| Ingest p95 < 100 ms at 200 req/s | **Not met.** p95 about 3.7 s at about 140 req/s. Ingest is bound by WAL flushes on the Docker Desktop volume. |
+| No lost events | **Met** in every run: each accepted request has its event stored. |
+| Fast deliveries within 5 s | **Not met.** Routing could not keep up, so deliveries waited minutes for their routing job. Once created, a delivery went out almost at once. |
+
+The test needs to run again on hardware like production's before the targets can be judged:
+- a Linux host with a local SSD or NVMe disk, or a managed Postgres;
+- the load generator on another machine.
+
+On such a disk a commit takes well under a millisecond, so the same code should be far from these
+limits. If it still falls short there, the next steps, in order, are:
+
+1. **More routing workers.** Routing commits group well, so throughput grows with concurrency. Raise the
+   `routing` supervisor's `maxProcesses` (3 in production) until it keeps up.
+2. **A separate queue for broadcasts.** About five Reverb broadcasts per event share the routing
+   workers on the `default` queue. Under sustained load they grow without bound (about 62,000 after
+   run 2) and delay the team emails behind them. A low-priority `broadcasts` queue with its own worker
+   would isolate them.
+3. **FrankenPHP worker mode or more threads**, once commits are fast.
+
+Note on `/up`: during and after these runs the queue backlog passed `health_max_queue_backlog` (10,000),
+so `/up` would have answered 503. That is intended, because it tells the uptime monitor that deliveries
+are falling behind.
