@@ -25,6 +25,9 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, TeamInvitation> $invitations
  * @property-read Collection<int, Membership> $memberships
  * @property-read Collection<int, User> $members
+ * @property-read Collection<int, Source> $sources
+ * @property-read Collection<int, Destination> $destinations
+ * @property-read Collection<int, Connection> $connections
  */
 #[Fillable(['name', 'slug', 'is_personal'])]
 class Team extends Model
@@ -93,6 +96,36 @@ class Team extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(TeamInvitation::class);
+    }
+
+    /**
+     * Get all webhook sources of this team.
+     *
+     * @return HasMany<Source, $this>
+     */
+    public function sources(): HasMany
+    {
+        return $this->hasMany(Source::class);
+    }
+
+    /**
+     * Get all webhook destinations of this team.
+     *
+     * @return HasMany<Destination, $this>
+     */
+    public function destinations(): HasMany
+    {
+        return $this->hasMany(Destination::class);
+    }
+
+    /**
+     * Get all connections of this team.
+     *
+     * @return HasMany<Connection, $this>
+     */
+    public function connections(): HasMany
+    {
+        return $this->hasMany(Connection::class);
     }
 
     /**
