@@ -10,11 +10,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
     Http::preventStrayRequests();
+    Queue::fake([DeliverWebhook::class]);
     $this->freezeSecond();
 });
 
@@ -65,7 +67,7 @@ it('sends the original body and content type with the destination method and hea
     );
     Http::fake(['receiver.test/*' => Http::response('ok')]);
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     Http::assertSentCount(1);
     Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
@@ -81,7 +83,7 @@ it('signs the request so an independent receiver can verify it', function () {
     $event = $delivery->event;
     Http::fake();
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     Http::assertSent(function (Request $request) use ($destination, $event) {
         $timestamp = $request->header('webhook-timestamp')[0];
@@ -99,7 +101,7 @@ it('signs with both secrets while the secret is being rotated', function () {
     $event = $delivery->event;
     Http::fake();
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     Http::assertSent(function (Request $request) use ($destination, $event, $previous) {
         $header = $request->header('webhook-signature')[0];
@@ -116,7 +118,7 @@ it('marks a 2xx response succeeded and records the attempt', function () {
     $delivery = pendingDelivery(['custom_headers' => ['Authorization' => 'Bearer secret-token']]);
     Http::fake(['*' => Http::response('{"received": true}', 201, ['X-Request-Id' => 'abc'])]);
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     $delivery->refresh();
     $attempt = onlyAttempt($delivery);
@@ -138,11 +140,11 @@ it('marks a 2xx response succeeded and records the attempt', function () {
     expect(DB::table('delivery_attempts')->whereRaw('request_headers::text like ?', ['%secret-token%'])->exists())->toBeFalse();
 });
 
-it('marks a non-2xx response failed', function (int $status) {
+it('marks a response that is not worth retrying failed', function (int $status) {
     $delivery = pendingDelivery();
     Http::fake(['*' => Http::response('nope', $status)]);
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     $delivery->refresh();
 
@@ -151,7 +153,7 @@ it('marks a non-2xx response failed', function (int $status) {
         ->and($delivery->last_error)->toBe("The destination responded with HTTP {$status}.")
         ->and($delivery->delivered_at)->toBeNull()
         ->and(onlyAttempt($delivery)->response_status)->toBe($status);
-})->with([400, 500, 503]);
+})->with([400, 401, 404, 410, 422]);
 
 it('does not follow redirects', function () {
     $delivery = pendingDelivery(['url' => 'https://receiver.test/hooks']);
@@ -160,7 +162,7 @@ it('does not follow redirects', function () {
         'elsewhere.test/*' => Http::response(),
     ]);
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     Http::assertSentCount(1);
     expect($delivery->fresh()->status)->toBe(DeliveryStatus::Failed)
@@ -176,21 +178,21 @@ it('sends with the destination timeout', function () {
         return Http::response();
     });
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     expect($timeout)->toBeGreaterThan(2.9)->toBeLessThanOrEqual(3);
 });
 
-it('records a connection error as a failed attempt', function () {
+it('records a connection error as an attempt to retry', function () {
     $delivery = pendingDelivery();
     Http::fake(['*' => Http::failedConnection('cURL error 28: Operation timed out')]);
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     $delivery->refresh();
     $attempt = onlyAttempt($delivery);
 
-    expect($delivery->status)->toBe(DeliveryStatus::Failed)
+    expect($delivery->status)->toBe(DeliveryStatus::RetryScheduled)
         ->and($delivery->last_status_code)->toBeNull()
         ->and($delivery->last_error)->toContain('Operation timed out')
         ->and($attempt->response_status)->toBeNull()
@@ -203,7 +205,7 @@ it('never sends to an address that now resolves to an internal one', function ()
     $this->fakeDns(['rebound.test' => ['10.0.0.5']]);
     Http::fake();
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     Http::assertNothingSent();
     expect($delivery->fresh()->status)->toBe(DeliveryStatus::Failed)
@@ -214,7 +216,7 @@ it('keeps only the first 4 KB of the response body', function () {
     $delivery = pendingDelivery();
     Http::fake(['*' => Http::response(str_repeat('a', 4096).'TAIL', 500)]);
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     expect(onlyAttempt($delivery)->response_body_snippet)->toBe(str_repeat('a', 4096));
 });
@@ -223,7 +225,7 @@ it('stores a binary response body as text', function () {
     $delivery = pendingDelivery();
     Http::fake(['*' => Http::response("ok\x00\xff", 200, ['X-Odd' => "caf\xe9"])]);
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     $attempt = onlyAttempt($delivery);
 
@@ -236,8 +238,8 @@ it('sends nothing when another worker already has the delivery in flight', funct
     $delivery->update(['status' => DeliveryStatus::InFlight]);
     Http::fake();
 
-    DeliverWebhook::dispatchSync($delivery->id);
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
+    deliverNow($delivery->id);
 
     Http::assertNothingSent();
     expect($delivery->fresh()->status)->toBe(DeliveryStatus::InFlight)
@@ -248,8 +250,8 @@ it('sends only once when the same job runs twice', function () {
     $delivery = pendingDelivery();
     Http::fake();
 
-    DeliverWebhook::dispatchSync($delivery->id);
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
+    deliverNow($delivery->id);
 
     Http::assertSentCount(1);
 });
@@ -259,7 +261,7 @@ it('sends nothing for a finished delivery', function (DeliveryStatus $status) {
     $delivery->update(['status' => $status]);
     Http::fake();
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     Http::assertNothingSent();
     expect($delivery->fresh()->status)->toBe($status);
@@ -270,7 +272,7 @@ it('sends a delivery whose retry is scheduled', function () {
     $delivery->update(['status' => DeliveryStatus::RetryScheduled, 'attempt_count' => 2]);
     Http::fake();
 
-    DeliverWebhook::dispatchSync($delivery->id);
+    deliverNow($delivery->id);
 
     $delivery->refresh();
 

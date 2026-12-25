@@ -19,7 +19,10 @@ use Illuminate\Support\Str;
  */
 class AttemptDelivery
 {
-    public function __construct(private OnlyPublicHosts $onlyPublicHosts) {}
+    public function __construct(
+        private OnlyPublicHosts $onlyPublicHosts,
+        private FinishAttempt $finishAttempt,
+    ) {}
 
     public function handle(string $deliveryId): void
     {
@@ -36,6 +39,7 @@ class AttemptDelivery
 
         $response = null;
         $error = null;
+        $retryable = false;
         $startedAt = hrtime(true);
 
         try {
@@ -45,11 +49,31 @@ class AttemptDelivery
                 ->withHeaders($headers)
                 ->withBody($event->body, $contentType)
                 ->send($destination->http_method->value, $destination->url);
-        } catch (ConnectionException|BlockedAddressException $exception) {
+        } catch (ConnectionException $exception) {
+            // Refused connections, DNS failures and timeouts.
+            $error = $exception->getMessage();
+            $retryable = true;
+        } catch (BlockedAddressException $exception) {
             $error = $exception->getMessage();
         }
 
-        $this->record($delivery, ['Content-Type' => $contentType] + $headers, $response, $error, intdiv(hrtime(true) - $startedAt, 1_000_000));
+        $durationMs = intdiv(hrtime(true) - $startedAt, 1_000_000);
+        $status = $response?->status();
+        $succeeded = $response?->successful() ?? false;
+
+        if ($response !== null && ! $succeeded) {
+            $error = "The destination responded with HTTP {$status}.";
+            $retryable = $status === 408 || $status === 429 || $response->serverError();
+        }
+
+        $this->finishAttempt->handle($delivery, [
+            'request_headers' => $this->withoutSecrets(['Content-Type' => $contentType] + $headers, $destination),
+            'response_status' => $status,
+            'response_headers' => $response === null ? null : $this->scrubHeaders($response->headers()),
+            'response_body_snippet' => $response === null ? null : $this->snippet($response->body()),
+            'duration_ms' => $durationMs,
+            'error' => $error,
+        ], $succeeded, $retryable, $response === null ? null : $this->retryAfterSeconds($response));
     }
 
     /**
@@ -101,39 +125,23 @@ class AttemptDelivery
     }
 
     /**
-     * @param  array<string, string>  $headers
+     * The wait a 429 or 503 response asks for, in seconds or as an HTTP date.
      */
-    private function record(Delivery $delivery, array $headers, ?Response $response, ?string $error, int $durationMs): void
+    private function retryAfterSeconds(Response $response): ?int
     {
-        $succeeded = $response?->successful() ?? false;
-        $status = $response?->status();
+        $retryAfter = trim($response->header('Retry-After'));
 
-        if ($response !== null && ! $succeeded) {
-            $error = "The destination responded with HTTP {$status}.";
+        if (! in_array($response->status(), [429, 503], true) || $retryAfter === '') {
+            return null;
         }
 
-        DB::transaction(function () use ($delivery, $headers, $response, $error, $durationMs, $succeeded, $status) {
-            $attemptNumber = $delivery->attempt_count + 1;
+        if (ctype_digit($retryAfter)) {
+            return (int) $retryAfter;
+        }
 
-            $delivery->attempts()->create([
-                'attempt_number' => $attemptNumber,
-                'request_headers' => $this->withoutSecrets($headers, $delivery->destination),
-                'response_status' => $status,
-                'response_headers' => $response === null ? null : $this->scrubHeaders($response->headers()),
-                'response_body_snippet' => $response === null ? null : $this->snippet($response->body()),
-                'duration_ms' => $durationMs,
-                'error' => $error,
-                'attempted_at' => now(),
-            ]);
+        $date = strtotime($retryAfter);
 
-            $delivery->update([
-                'status' => $succeeded ? DeliveryStatus::Succeeded : DeliveryStatus::Failed,
-                'attempt_count' => $attemptNumber,
-                'last_status_code' => $status,
-                'last_error' => $error,
-                'delivered_at' => $succeeded ? now() : null,
-            ]);
-        });
+        return $date === false ? null : max(0, $date - now()->getTimestamp());
     }
 
     /**

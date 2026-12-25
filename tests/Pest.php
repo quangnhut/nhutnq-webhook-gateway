@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\TeamRole;
+use App\Jobs\DeliverWebhook;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\CurrentTeam;
@@ -27,4 +28,12 @@ function inTeam(Team $team): void
 {
     app(CurrentTeam::class)->set($team);
     URL::defaults(['current_team' => $team->slug]);
+}
+
+/**
+ * Run the delivery job now, as a queue worker would, even while the queue is faked.
+ */
+function deliverNow(string $deliveryId): void
+{
+    app()->call([new DeliverWebhook($deliveryId), 'handle']);
 }
