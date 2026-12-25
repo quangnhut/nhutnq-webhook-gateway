@@ -21,6 +21,8 @@ Route::prefix('{current_team}')
 
         Route::livewire('connections', 'pages::connections.index')->name('connections.index');
 
+        Route::livewire('events', 'pages::events.index')->name('events.index');
+
         Route::livewire('deliveries', 'pages::deliveries.index')->name('deliveries.index');
     });
 

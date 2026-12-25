@@ -26,6 +26,9 @@
                     <flux:sidebar.item icon="arrows-right-left" :href="route('connections.index')" :current="request()->routeIs('connections.*')" wire:navigate>
                         {{ __('Connections') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="bolt" :href="route('events.index')" :current="request()->routeIs('events.*')" wire:navigate>
+                        {{ __('Events') }}
+                    </flux:sidebar.item>
                     <flux:sidebar.item icon="queue-list" :href="route('deliveries.index')" :current="request()->routeIs('deliveries.*')" wire:navigate>
                         {{ __('Deliveries') }}
                     </flux:sidebar.item>

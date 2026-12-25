@@ -208,17 +208,6 @@ new #[Title('Deliveries')] class extends Component {
     {
         return Destination::query()->orderBy('name')->get();
     }
-
-    public function statusColor(DeliveryStatus $status): string
-    {
-        return match ($status) {
-            DeliveryStatus::Succeeded => 'green',
-            DeliveryStatus::Failed => 'red',
-            DeliveryStatus::RetryScheduled => 'amber',
-            DeliveryStatus::InFlight => 'sky',
-            DeliveryStatus::Pending, DeliveryStatus::Cancelled => 'zinc',
-        };
-    }
 }; ?>
 
 @php($canManage = Gate::allows('manage', [Delivery::class, app(CurrentTeam::class)->get()]))
@@ -314,7 +303,7 @@ new #[Title('Deliveries')] class extends Component {
                         <flux:table.cell>{{ $delivery->event->source->name }}</flux:table.cell>
                         <flux:table.cell>{{ $delivery->destination->name }}</flux:table.cell>
                         <flux:table.cell>
-                            <flux:badge size="sm" :color="$this->statusColor($delivery->status)">{{ str_replace('_', ' ', $delivery->status->value) }}</flux:badge>
+                            <x-delivery-status-badge :status="$delivery->status" />
                             @if ($delivery->is_replay)
                                 <flux:badge size="sm" color="violet">{{ __('replay') }}</flux:badge>
                             @endif
