@@ -9,7 +9,7 @@ Route::prefix('{current_team}')
     ->middleware(['auth', 'verified', EnsureTeamMembership::class])
     ->scopeBindings()
     ->group(function () {
-        Route::view('dashboard', 'dashboard')->name('dashboard');
+        Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 
         Route::livewire('sources', 'pages::sources.index')->name('sources.index');
         Route::livewire('sources/create', 'pages::sources.create')->name('sources.create');
