@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\BelongsToTeam;
 use App\Enums\SourceVerifier;
 use Database\Factories\SourceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -10,7 +11,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
@@ -34,17 +34,7 @@ use Illuminate\Support\Carbon;
 class Source extends Model
 {
     /** @use HasFactory<SourceFactory> */
-    use HasFactory, HasUlids;
-
-    /**
-     * Get the team that owns the source.
-     *
-     * @return BelongsTo<Team, $this>
-     */
-    public function team(): BelongsTo
-    {
-        return $this->belongsTo(Team::class);
-    }
+    use BelongsToTeam, HasFactory, HasUlids;
 
     /**
      * Get the connections that route this source's events.

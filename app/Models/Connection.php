@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\BelongsToTeam;
 use Database\Factories\ConnectionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -26,17 +27,7 @@ use Illuminate\Support\Carbon;
 class Connection extends Model
 {
     /** @use HasFactory<ConnectionFactory> */
-    use HasFactory;
-
-    /**
-     * Get the team that owns the connection.
-     *
-     * @return BelongsTo<Team, $this>
-     */
-    public function team(): BelongsTo
-    {
-        return $this->belongsTo(Team::class);
-    }
+    use BelongsToTeam, HasFactory;
 
     /**
      * Get the source this connection routes from.

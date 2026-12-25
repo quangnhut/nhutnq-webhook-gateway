@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\BelongsToTeam;
 use App\Enums\DeliveryStatus;
 use Database\Factories\DeliveryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -37,17 +38,7 @@ use Illuminate\Support\Carbon;
 class Delivery extends Model
 {
     /** @use HasFactory<DeliveryFactory> */
-    use HasFactory, HasUlids;
-
-    /**
-     * Get the team that owns the delivery.
-     *
-     * @return BelongsTo<Team, $this>
-     */
-    public function team(): BelongsTo
-    {
-        return $this->belongsTo(Team::class);
-    }
+    use BelongsToTeam, HasFactory, HasUlids;
 
     /**
      * Get the event being delivered.
