@@ -186,13 +186,13 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 5 — Replay
 **Goal:** users can send old events again, one at a time or in bulk.
 
-- [ ] Replay a single delivery: create a **new** delivery (`replay_of_id`, `replayed_by_user_id`) for the same event and destination. The original record is never changed.
-- [ ] Replay an event to a different destination of the same team
-- [ ] Bulk replay by filter: source, destination, status (e.g. all `failed`), date range. Use `Bus::batch()` on the `replays` queue in chunks of 500, show progress, allow cancelling.
-- [ ] Require confirmation in the UI showing the number of deliveries before a bulk replay starts
-- [ ] Limit: one running bulk replay per team; max 10,000 deliveries per bulk replay (configurable)
-- [ ] Cancel: set selected `pending` / `retry_scheduled` deliveries to `cancelled`
-- [ ] Audit log table `audit_logs` (team_id, user_id, action, subject, meta, created_at) for replays, cancels, secret rotations
+- [x] Replay a single delivery: create a **new** delivery (`replay_of_id`, `replayed_by_user_id`) for the same event and destination. The original record is never changed.
+- [x] Replay an event to a different destination of the same team
+- [x] Bulk replay by filter: source, destination, status (e.g. all `failed`), date range. Use `Bus::batch()` on the `replays` queue in chunks of 500, show progress, allow cancelling.
+- [x] Require confirmation in the UI showing the number of deliveries before a bulk replay starts
+- [x] Limit: one running bulk replay per team; max 10,000 deliveries per bulk replay (configurable)
+- [x] Cancel: set selected `pending` / `retry_scheduled` deliveries to `cancelled`
+- [x] Audit log table `audit_logs` (team_id, user_id, action, subject, meta, created_at) for replays, cancels, secret rotations
 
 **Tests**
 - Replay creates a new delivery and leaves the original untouched
