@@ -92,8 +92,8 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 2 — Ingestion
 **Goal:** `POST /in/{token}` accepts webhooks quickly and safely.
 
-- [ ] Route outside the `web` middleware group: no session, no CSRF. Accept POST, PUT, PATCH.
-- [ ] `IngestWebhook` action:
+- [x] Route outside the `web` middleware group: no session, no CSRF. Accept POST, PUT, PATCH.
+- [x] `IngestWebhook` action:
   1. Find the active source by token. Unknown or inactive → 404 (same response for both).
   2. Reject bodies over `max_body_bytes` → 413. Check `Content-Length` first, then the real size.
   3. Verify the signature with the source's verifier (see below). Failure → 401, nothing stored.
@@ -101,13 +101,13 @@ any non-final state ──▶ cancelled (by user)
   5. Insert the event. If the unique key already exists, return 200 with the existing event id and do nothing else.
   6. Dispatch `RouteEvent` with `afterCommit()`.
   7. Respond `202 {"id": "<event ulid>"}`.
-- [ ] Verifiers in `app/Verifiers`, one class each, behind a `WebhookVerifier` interface:
+- [x] Verifiers in `app/Verifiers`, one class each, behind a `WebhookVerifier` interface:
   - `none`
   - `hmac_sha256`: header `X-Signature`, hex HMAC of the raw body, compared with `hash_equals`
   - `stripe`: `Stripe-Signature` (`t=...,v1=...`), signed payload `"{t}.{body}"`, reject if `t` is older than 5 minutes
   - `github`: `X-Hub-Signature-256` = `sha256=` + hex HMAC
-- [ ] Rate limit ingest per source with Redis (e.g. 50 requests/second, configurable) → 429
-- [ ] Remove sensitive headers before storing: `Authorization`, `Cookie`, `Proxy-Authorization`
+- [x] Rate limit ingest per source with Redis (e.g. 50 requests/second, configurable) → 429
+- [x] Remove sensitive headers before storing: `Authorization`, `Cookie`, `Proxy-Authorization`
 
 **Tests**
 - Valid request → 202, event stored with the exact body bytes (test with a body containing unicode and odd spacing)
