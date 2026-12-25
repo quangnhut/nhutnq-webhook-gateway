@@ -4,11 +4,18 @@ namespace App\Actions\Deliveries;
 
 use App\Enums\DeliveryStatus;
 use App\Enums\DestinationStatus;
+use App\Enums\TeamPermission;
+use App\Enums\TeamRole;
 use App\Jobs\DeliverWebhook;
 use App\Jobs\ReleaseWaitingDeliveries;
 use App\Models\Delivery;
 use App\Models\Destination;
+use App\Notifications\Destinations\CircuitClosed;
+use App\Notifications\Destinations\CircuitOpened;
+use Closure;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification as NotificationFacade;
 
 /**
  * Save an attempt and move its delivery on: succeeded, retry scheduled, or failed.
@@ -73,6 +80,7 @@ class FinishAttempt
 
         if ($closed === 1) {
             ReleaseWaitingDeliveries::dispatch($destinationId)->afterCommit();
+            $this->notifyManagers($destinationId, fn (Destination $destination) => new CircuitClosed($destination));
         }
     }
 
@@ -83,11 +91,34 @@ class FinishAttempt
     {
         Destination::query()->whereKey($destinationId)->increment('consecutive_failures');
 
-        Destination::query()
+        $opened = Destination::query()
             ->whereKey($destinationId)
             ->where('status', DestinationStatus::Active)
             ->where('consecutive_failures', '>=', config('gateway.circuit_breaker_threshold'))
             ->update(['status' => DestinationStatus::CircuitOpen, 'circuit_opened_at' => now()]);
+
+        if ($opened === 1) {
+            $this->notifyManagers($destinationId, fn (Destination $destination) => new CircuitOpened($destination));
+        }
+    }
+
+    /**
+     * Email the team members who can manage the destination, once the change is committed.
+     *
+     * @param  Closure(Destination): Notification  $notification
+     */
+    private function notifyManagers(string $destinationId, Closure $notification): void
+    {
+        DB::afterCommit(function () use ($destinationId, $notification) {
+            $destination = Destination::query()->with('team')->findOrFail($destinationId);
+            $roles = array_filter(TeamRole::cases(), fn (TeamRole $role) => $role->hasPermission(TeamPermission::ManageWebhooks));
+
+            $managers = $destination->team->members()
+                ->wherePivotIn('role', array_map(fn (TeamRole $role) => $role->value, $roles))
+                ->get();
+
+            NotificationFacade::send($managers, $notification($destination));
+        });
     }
 
     /**
