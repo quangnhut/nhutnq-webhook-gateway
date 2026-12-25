@@ -25,7 +25,7 @@ class RotateSigningSecret
                 'signing_secret' => $secret,
             ])->save();
 
-            $this->recordAudit->handle($user, 'destination.signing_secret_rotated', $destination);
+            $this->recordAudit->handle($user, $destination->team_id, 'destination.signing_secret_rotated', $destination);
         });
 
         return $secret;

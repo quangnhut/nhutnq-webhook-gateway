@@ -41,9 +41,9 @@ class ReplayEvent
             $replay->save();
 
             if ($replayOf !== null) {
-                $this->recordAudit->handle($user, 'delivery.replayed', $replayOf, ['replay_id' => $replay->id]);
+                $this->recordAudit->handle($user, $event->team_id, 'delivery.replayed', $replayOf, ['replay_id' => $replay->id]);
             } else {
-                $this->recordAudit->handle($user, 'event.replayed', $event, ['replay_id' => $replay->id, 'destination_id' => $destination->id]);
+                $this->recordAudit->handle($user, $event->team_id, 'event.replayed', $event, ['replay_id' => $replay->id, 'destination_id' => $destination->id]);
             }
 
             DeliverWebhook::forDelivery($replay)->afterCommit();

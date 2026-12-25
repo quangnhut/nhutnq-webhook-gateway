@@ -12,20 +12,19 @@ use Illuminate\Database\Eloquent\Model;
 class RecordAudit
 {
     /**
-     * @param  Model&object{team_id: int}  $subject
      * @param  array<string, mixed>  $meta
      */
-    public function handle(User $user, string $action, Model $subject, array $meta = []): AuditLog
+    public function handle(User $user, int $teamId, string $action, ?Model $subject = null, array $meta = []): AuditLog
     {
         $log = new AuditLog([
             'user_id' => $user->id,
             'action' => $action,
-            'subject_type' => $subject->getMorphClass(),
-            'subject_id' => (string) $subject->getKey(),
+            'subject_type' => $subject?->getMorphClass(),
+            'subject_id' => $subject === null ? null : (string) $subject->getKey(),
             'meta' => $meta === [] ? null : $meta,
             'created_at' => now(),
         ]);
-        $log->team_id = $subject->team_id;
+        $log->team_id = $teamId;
         $log->save();
 
         return $log;

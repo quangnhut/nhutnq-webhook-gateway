@@ -19,7 +19,7 @@ class RotateIngestToken
         DB::transaction(function () use ($source, $user) {
             $source->forceFill(['ingest_token' => Source::newIngestToken()])->save();
 
-            $this->recordAudit->handle($user, 'source.ingest_token_rotated', $source);
+            $this->recordAudit->handle($user, $source->team_id, 'source.ingest_token_rotated', $source);
         });
     }
 }
