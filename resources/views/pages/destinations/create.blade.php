@@ -6,6 +6,7 @@ use App\Livewire\Forms\DestinationForm;
 use App\Models\Destination;
 use App\Support\CurrentTeam;
 use Flux\Flux;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -35,6 +36,8 @@ new #[Title('New destination')] class extends Component {
         Gate::authorize('create', [Destination::class, $team]);
 
         $destination = $createDestination->handle($team, $this->form->attributesToSave());
+
+        session()->flash('revealed_signing_secret.'.$destination->id, Crypt::encryptString($destination->signing_secret));
 
         Flux::toast(variant: 'success', text: __('Destination created.'));
 

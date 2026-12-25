@@ -157,3 +157,62 @@ test('removing a header row deletes the header', function () {
 
     expect($destination->fresh()->custom_headers)->toBe(['X-Keep' => 'a']);
 });
+
+test('the signing secret is shown once after creation', function () {
+    inTeam($this->team);
+
+    Livewire::actingAs($this->owner)->test('pages::destinations.create')
+        ->set('form.name', 'Billing')
+        ->set('form.url', 'https://billing.example.com/hooks')
+        ->call('save');
+
+    $destination = Destination::sole();
+    $sessionValue = session('revealed_signing_secret.'.$destination->id);
+    expect($sessionValue)->not->toContain($destination->signing_secret);
+
+    $page = Livewire::actingAs($this->owner)->test('pages::destinations.show', ['destination' => $destination])
+        ->assertSee($destination->signing_secret);
+
+    $page->call('$refresh')->assertDontSee($destination->signing_secret);
+    expect(json_encode($page->snapshot))->not->toContain($destination->signing_secret);
+
+    Livewire::actingAs($this->owner)->test('pages::destinations.show', ['destination' => $destination])
+        ->assertDontSee($destination->signing_secret);
+});
+
+test('rotating the signing secret keeps the old one as previous and shows the new one once', function () {
+    $destination = Destination::factory()->for($this->team)->create();
+    $oldSecret = $destination->signing_secret;
+    inTeam($this->team);
+
+    $page = Livewire::actingAs($this->owner)->test('pages::destinations.show', ['destination' => $destination])
+        ->call('rotateSecret');
+
+    $destination->refresh();
+    expect($destination->signing_secret)->not->toBe($oldSecret)
+        ->toStartWith('whsec_')
+        ->and($destination->previous_signing_secret)->toBe($oldSecret);
+    $page->assertSee($destination->signing_secret)->assertDontSee($oldSecret);
+
+    $page->call('$refresh')->assertDontSee($destination->signing_secret);
+});
+
+test('a new signing secret is 32 random bytes in base64 after the whsec_ prefix', function () {
+    $secret = Destination::newSigningSecret();
+
+    expect($secret)->toStartWith('whsec_')
+        ->and(strlen(base64_decode(substr($secret, 6), true)))->toBe(32)
+        ->and(Destination::newSigningSecret())->not->toBe($secret);
+});
+
+test('a member cannot rotate the signing secret', function () {
+    $destination = Destination::factory()->for($this->team)->create();
+    $oldSecret = $destination->signing_secret;
+    inTeam($this->team);
+
+    Livewire::actingAs(memberOf($this->team, TeamRole::Member))->test('pages::destinations.show', ['destination' => $destination])
+        ->call('rotateSecret')
+        ->assertForbidden();
+
+    expect($destination->fresh()->signing_secret)->toBe($oldSecret);
+});
