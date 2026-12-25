@@ -18,6 +18,8 @@ Route::prefix('{current_team}')
         Route::livewire('destinations', 'pages::destinations.index')->name('destinations.index');
         Route::livewire('destinations/create', 'pages::destinations.create')->name('destinations.create');
         Route::livewire('destinations/{destination}', 'pages::destinations.show')->name('destinations.show');
+
+        Route::livewire('connections', 'pages::connections.index')->name('connections.index');
     });
 
 require __DIR__.'/settings.php';

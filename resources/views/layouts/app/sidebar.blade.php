@@ -23,6 +23,9 @@
                     <flux:sidebar.item icon="paper-airplane" :href="route('destinations.index')" :current="request()->routeIs('destinations.*')" wire:navigate>
                         {{ __('Destinations') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="arrows-right-left" :href="route('connections.index')" :current="request()->routeIs('connections.*')" wire:navigate>
+                        {{ __('Connections') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 
