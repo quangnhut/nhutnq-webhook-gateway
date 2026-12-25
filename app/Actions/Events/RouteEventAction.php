@@ -4,6 +4,7 @@ namespace App\Actions\Events;
 
 use App\Enums\DeliveryStatus;
 use App\Enums\DestinationStatus;
+use App\Events\EventReceived;
 use App\Jobs\DeliverWebhook;
 use App\Models\Connection;
 use App\Models\Delivery;
@@ -61,5 +62,7 @@ class RouteEventAction
                 DeliverWebhook::forDelivery($delivery)->afterCommit();
             }
         }
+
+        EventReceived::dispatch($event->team_id, $event->id);
     }
 }

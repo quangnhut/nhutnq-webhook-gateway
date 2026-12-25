@@ -23,5 +23,9 @@
     },
     "overrides": {
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "devDependencies": {
+        "laravel-echo": "^2.6.5",
+        "pusher-js": "^8.6.0"
     }
 }

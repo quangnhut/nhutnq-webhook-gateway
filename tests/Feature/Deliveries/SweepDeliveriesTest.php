@@ -112,5 +112,5 @@ it('fails a stuck delivery that has used all its attempts', function () {
     sweep();
 
     expect($delivery->fresh()->status)->toBe(DeliveryStatus::Failed);
-    Queue::assertNothingPushed();
+    Queue::assertNotPushed(DeliverWebhook::class);
 });

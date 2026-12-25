@@ -6,6 +6,7 @@ use App\Enums\DeliveryStatus;
 use App\Enums\DestinationStatus;
 use App\Enums\TeamPermission;
 use App\Enums\TeamRole;
+use App\Events\DeliveryStatusChanged;
 use App\Jobs\DeliverWebhook;
 use App\Jobs\ReleaseWaitingDeliveries;
 use App\Models\Delivery;
@@ -57,6 +58,8 @@ class FinishAttempt
                 'last_error' => $attempt['error'],
                 'delivered_at' => $succeeded ? now() : null,
             ]);
+
+            DeliveryStatusChanged::dispatch($delivery->team_id, $delivery->id, $delivery->status);
 
             if ($nextAttemptAt !== null) {
                 DeliverWebhook::forDelivery($delivery)->delay($nextAttemptAt)->afterCommit();

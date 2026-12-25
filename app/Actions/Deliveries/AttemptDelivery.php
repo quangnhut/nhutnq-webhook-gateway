@@ -4,6 +4,7 @@ namespace App\Actions\Deliveries;
 
 use App\Enums\DeliveryStatus;
 use App\Enums\DestinationStatus;
+use App\Events\DeliveryStatusChanged;
 use App\Jobs\DeliverWebhook;
 use App\Models\Delivery;
 use App\Models\Destination;
@@ -137,6 +138,7 @@ class AttemptDelivery
             }
 
             $delivery->update(['status' => DeliveryStatus::InFlight]);
+            DeliveryStatusChanged::dispatch($delivery->team_id, $delivery->id, DeliveryStatus::InFlight);
 
             return $delivery;
         });
