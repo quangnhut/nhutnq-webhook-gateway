@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Team;
 use Illuminate\Container\Attributes\Scoped;
+use LogicException;
 
 /**
  * The team named in the current request's URL, set by EnsureTeamMembership.
@@ -25,11 +26,11 @@ class CurrentTeam
     }
 
     /**
-     * Get the current team, if there is one.
+     * Get the current team. Only call this where EnsureTeamMembership has run.
      */
-    public function get(): ?Team
+    public function get(): Team
     {
-        return $this->team;
+        return $this->team ?? throw new LogicException('There is no current team.');
     }
 
     /**

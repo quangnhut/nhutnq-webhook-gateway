@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * @property string $id
@@ -35,6 +36,14 @@ class Source extends Model
 {
     /** @use HasFactory<SourceFactory> */
     use BelongsToTeam, HasFactory, HasUlids;
+
+    /**
+     * Generate a new secret ingest token.
+     */
+    public static function newIngestToken(): string
+    {
+        return Str::random(40);
+    }
 
     /**
      * Get the connections that route this source's events.

@@ -7,18 +7,9 @@ use App\Models\Destination;
 use App\Models\Event;
 use App\Models\Source;
 use App\Models\Team;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
-
-function memberOf(Team $team, TeamRole $role): User
-{
-    $user = User::factory()->create();
-    $team->members()->attach($user, ['role' => $role->value]);
-
-    return $user;
-}
 
 dataset('managed resources', [
     'source' => Source::class,
