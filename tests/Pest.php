@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\ApiTokens\CreateApiToken;
+use App\Enums\ApiAbility;
 use App\Enums\TeamRole;
 use App\Jobs\DeliverWebhook;
 use App\Models\Team;
@@ -36,4 +38,24 @@ function inTeam(Team $team): void
 function deliverNow(string $deliveryId): void
 {
     app()->call([new DeliverWebhook($deliveryId), 'handle']);
+}
+
+/**
+ * Create an API token for a new member of the team with the given role, and return its plain text.
+ *
+ * @param  list<ApiAbility>|null  $abilities  all abilities when null
+ */
+function apiToken(Team $team, TeamRole $role = TeamRole::Owner, ?array $abilities = null): string
+{
+    return app(CreateApiToken::class)->handle(memberOf($team, $role), $team, 'test token', $abilities ?? ApiAbility::cases())->plainTextToken;
+}
+
+/**
+ * Send the next request with the given API token, forgetting the user of an earlier request in the same test.
+ */
+function withApiToken(string $token): TestCase
+{
+    app('auth')->forgetGuards();
+
+    return test()->withToken($token)->withHeader('Accept', 'application/json');
 }

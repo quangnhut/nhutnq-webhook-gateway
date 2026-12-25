@@ -11,6 +11,7 @@ test('gateway config has the roadmap defaults', function () {
         'circuit_breaker_threshold' => 20,
         'circuit_release_per_second' => 5,
         'bulk_replay_max_deliveries' => 10_000,
+        'api_rate_limit_per_minute' => 120,
         'local_allowed_hosts' => [],
     ]);
 });

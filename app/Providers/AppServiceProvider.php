@@ -38,13 +38,17 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Limit ingest requests per ingest token, so unknown tokens are limited too.
+     * Limit ingest requests per ingest token, so unknown tokens are limited too, and API requests per API token.
      */
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('ingest', fn (Request $request) => Limit::perSecond(config('gateway.ingest_rate_limit_per_second'))
             ->by((string) $request->route('token'))
             ->response(fn () => response()->json(['message' => 'Too many requests.'], 429)));
+
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(config('gateway.api_rate_limit_per_minute'))
+            ->by('token:'.($request->user()?->currentAccessToken()?->getKey() ?? $request->ip()))
+            ->response(fn (Request $request, array $headers) => response()->json(['message' => 'Too many requests.'], 429, $headers)));
     }
 
     /**
