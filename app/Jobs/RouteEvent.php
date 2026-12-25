@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Actions\Events\RouteEventAction;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
@@ -11,8 +12,8 @@ class RouteEvent implements ShouldQueue
 
     public function __construct(public string $eventId) {}
 
-    /**
-     * Route the event to its connections' destinations. Built in Phase 3.
-     */
-    public function handle(): void {}
+    public function handle(RouteEventAction $routeEvent): void
+    {
+        $routeEvent->handle($this->eventId);
+    }
 }
