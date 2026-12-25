@@ -14,3 +14,11 @@ test('users not on the horizon list cannot open horizon', function () {
         ->get('/horizon')
         ->assertForbidden();
 });
+
+test('people in the admin emails can open horizon', function () {
+    config(['gateway.admin_emails' => ['ops@example.com']]);
+
+    $this->actingAs(User::factory()->create(['email' => 'ops@example.com']))
+        ->get('/horizon')
+        ->assertOk();
+});

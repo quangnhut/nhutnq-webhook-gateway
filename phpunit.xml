@@ -27,6 +27,7 @@
         <env name="DB_URL" value=""/>
         <env name="GATEWAY_PAYLOAD_STORE" value="postgres"/>
         <env name="MONGODB_DATABASE" value="testing"/>
+        <env name="GATEWAY_ADMIN_EMAILS" value=""/>
         <env name="GATEWAY_LOCAL_ALLOWED_HOSTS" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

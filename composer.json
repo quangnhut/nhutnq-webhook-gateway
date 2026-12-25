@@ -13,6 +13,7 @@
         "laravel/fortify": "^1.45.0",
         "laravel/framework": "^13.17",
         "laravel/horizon": "^5.52",
+        "laravel/pulse": "^1.12",
         "laravel/reverb": "^1.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",

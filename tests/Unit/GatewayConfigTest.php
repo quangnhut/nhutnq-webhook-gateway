@@ -14,6 +14,7 @@ test('gateway config has the roadmap defaults', function () {
         'bulk_replay_max_deliveries' => 10_000,
         'api_rate_limit_per_minute' => 120,
         'health_max_queue_backlog' => 10_000,
+        'admin_emails' => [],
         'local_allowed_hosts' => [],
     ]);
 });

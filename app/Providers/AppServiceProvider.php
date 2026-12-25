@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Models\PersonalAccessToken;
+use App\Models\User;
 use App\Payloads\MongoPayloadStore;
 use App\Payloads\PayloadStore;
 use App\Payloads\PostgresPayloadStore;
@@ -13,6 +14,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -42,6 +44,10 @@ class AppServiceProvider extends ServiceProvider
         $this->configureRateLimiting();
 
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
+        // Replaces Pulse's own gate, which only opens Pulse in local. Matches Horizon's.
+        Gate::define('viewPulse', fn (?User $user = null) => app()->isLocal()
+            || in_array($user?->email, config('gateway.admin_emails'), true));
     }
 
     /**

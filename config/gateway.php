@@ -39,6 +39,9 @@ return [
     // Jobs that may wait, ready to run, in the queues before /up reports the queue as failing.
     'health_max_queue_backlog' => 10_000,
 
+    // People who may open Horizon and Pulse outside local, by email, e.g. "ops@example.com,dev@example.com".
+    'admin_emails' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('GATEWAY_ADMIN_EMAILS', ''))))),
+
     // Internal hosts that destinations may use when APP_ENV=local, e.g. "laravel.test".
     // Ignored in every other environment.
     'local_allowed_hosts' => array_values(array_filter(explode(',', (string) env('GATEWAY_LOCAL_ALLOWED_HOSTS', '')))),
