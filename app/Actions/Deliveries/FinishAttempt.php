@@ -59,7 +59,7 @@ class FinishAttempt
             ]);
 
             if ($nextAttemptAt !== null) {
-                DeliverWebhook::dispatch($delivery->id)->delay($nextAttemptAt)->afterCommit();
+                DeliverWebhook::forDelivery($delivery)->delay($nextAttemptAt)->afterCommit();
             }
 
             $succeeded ? $this->recordSuccess($delivery->destination_id) : $this->recordFailure($delivery->destination_id);

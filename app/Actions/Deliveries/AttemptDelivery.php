@@ -105,7 +105,7 @@ class AttemptDelivery
             return false;
         }
 
-        DeliverWebhook::dispatch($deliveryId)->delay(now()->addSeconds(max(1, RateLimiter::availableIn($key))));
+        DeliverWebhook::forDelivery($delivery)->delay(now()->addSeconds(max(1, RateLimiter::availableIn($key))));
 
         return true;
     }

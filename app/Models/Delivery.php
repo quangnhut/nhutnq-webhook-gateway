@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $last_error
  * @property Carbon|null $delivered_at
  * @property string|null $replay_of_id
+ * @property bool $is_replay
  * @property int|null $replayed_by_user_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -33,8 +34,11 @@ use Illuminate\Support\Carbon;
  * @property-read Event $event
  * @property-read Destination $destination
  * @property-read Collection<int, DeliveryAttempt> $attempts
+ * @property-read Delivery|null $replayOf
+ * @property-read Collection<int, Delivery> $replays
+ * @property-read User|null $replayedBy
  */
-#[Fillable(['event_id', 'destination_id', 'status', 'attempt_count', 'next_attempt_at', 'last_status_code', 'last_error', 'delivered_at', 'replay_of_id', 'replayed_by_user_id'])]
+#[Fillable(['event_id', 'destination_id', 'status', 'attempt_count', 'next_attempt_at', 'last_status_code', 'last_error', 'delivered_at', 'replay_of_id', 'replayed_by_user_id', 'is_replay'])]
 class Delivery extends Model
 {
     /** @use HasFactory<DeliveryFactory> */
@@ -71,6 +75,36 @@ class Delivery extends Model
     }
 
     /**
+     * Get the delivery this one sends again.
+     *
+     * @return BelongsTo<Delivery, $this>
+     */
+    public function replayOf(): BelongsTo
+    {
+        return $this->belongsTo(Delivery::class, 'replay_of_id');
+    }
+
+    /**
+     * Get the deliveries that send this one again.
+     *
+     * @return HasMany<Delivery, $this>
+     */
+    public function replays(): HasMany
+    {
+        return $this->hasMany(Delivery::class, 'replay_of_id');
+    }
+
+    /**
+     * Get the user who started this replay.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function replayedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'replayed_by_user_id');
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -81,6 +115,7 @@ class Delivery extends Model
             'status' => DeliveryStatus::class,
             'next_attempt_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'is_replay' => 'boolean',
         ];
     }
 }

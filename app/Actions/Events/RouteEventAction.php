@@ -58,7 +58,7 @@ class RouteEventAction
 
             // A paused destination keeps its deliveries pending until it is sent to again.
             if ($connection->destination->status === DestinationStatus::Active) {
-                DeliverWebhook::dispatch($delivery->id)->afterCommit();
+                DeliverWebhook::forDelivery($delivery)->afterCommit();
             }
         }
     }

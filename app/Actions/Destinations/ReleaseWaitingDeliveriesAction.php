@@ -31,22 +31,22 @@ class ReleaseWaitingDeliveriesAction
             ->where('status', DeliveryStatus::Pending)
             ->orderBy('created_at')
             ->orderBy('id')
-            ->select('id')
+            ->select(['id', 'is_replay'])
             ->chunk(500, function (Collection $deliveries) use ($perSecond, $releasedAt, &$released) {
                 $bySecond = [];
 
-                foreach ($deliveries->modelKeys() as $id) {
-                    $bySecond[intdiv($released++, $perSecond)][] = $id;
+                foreach ($deliveries as $delivery) {
+                    $bySecond[intdiv($released++, $perSecond)][] = $delivery;
                 }
 
-                foreach ($bySecond as $second => $ids) {
+                foreach ($bySecond as $second => $group) {
                     $sendAt = $releasedAt->copy()->addSeconds($second);
 
                     // The sweep goes by next_attempt_at, so it does not send these early.
-                    Delivery::query()->whereKey($ids)->update(['next_attempt_at' => $sendAt]);
+                    Delivery::query()->whereKey(array_map(fn (Delivery $delivery) => $delivery->id, $group))->update(['next_attempt_at' => $sendAt]);
 
-                    foreach ($ids as $id) {
-                        DeliverWebhook::dispatch($id)->delay($sendAt);
+                    foreach ($group as $delivery) {
+                        DeliverWebhook::forDelivery($delivery)->delay($sendAt);
                     }
                 }
             });

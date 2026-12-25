@@ -34,7 +34,7 @@ class ProbeOpenCircuits
                 ->first();
 
             if ($delivery !== null) {
-                DeliverWebhook::dispatch($delivery->id, probe: true);
+                DeliverWebhook::forDelivery($delivery, probe: true);
                 $probed++;
             }
         }

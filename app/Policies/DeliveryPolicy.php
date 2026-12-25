@@ -26,4 +26,20 @@ class DeliveryPolicy
     {
         return $this->isMember($user, $delivery->team_id);
     }
+
+    /**
+     * Determine whether the user can send the delivery again.
+     */
+    public function replay(User $user, Delivery $delivery): bool
+    {
+        return $this->canManage($user, $delivery->team_id);
+    }
+
+    /**
+     * Determine whether the user can cancel the team's waiting deliveries and start bulk replays.
+     */
+    public function manage(User $user, Team $team): bool
+    {
+        return $this->canManage($user, $team->id);
+    }
 }

@@ -45,18 +45,16 @@ class SweepDeliveries
             ->whereIn('status', [DeliveryStatus::Pending, DeliveryStatus::RetryScheduled])
             ->whereRaw('coalesce(next_attempt_at, created_at) < ?', [now()->subSeconds(self::OVERDUE_SECONDS)])
             ->whereHas('destination', fn (Builder $query) => $query->where('status', DestinationStatus::Active))
-            ->select('id')
+            ->select(['id', 'is_replay'])
             ->chunkById(500, function ($deliveries) use (&$count) {
-                $ids = $deliveries->modelKeys();
-
                 // Due now, so the next sweeps leave them to the new jobs for two minutes.
-                Delivery::query()->whereKey($ids)->update(['next_attempt_at' => now()]);
+                Delivery::query()->whereKey($deliveries->modelKeys())->update(['next_attempt_at' => now()]);
 
-                foreach ($ids as $id) {
-                    DeliverWebhook::dispatch($id);
+                foreach ($deliveries as $delivery) {
+                    DeliverWebhook::forDelivery($delivery);
                 }
 
-                $count += count($ids);
+                $count += $deliveries->count();
             });
 
         return $count;

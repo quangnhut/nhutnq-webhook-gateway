@@ -26,4 +26,12 @@ class EventPolicy
     {
         return $this->isMember($user, $event->team_id);
     }
+
+    /**
+     * Determine whether the user can send the event again, to any destination of its team.
+     */
+    public function replay(User $user, Event $event): bool
+    {
+        return $this->canManage($user, $event->team_id);
+    }
 }
