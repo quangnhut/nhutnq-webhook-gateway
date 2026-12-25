@@ -57,6 +57,29 @@ class TeamInvitationTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_team_invitations_cannot_grant_the_owner_role(): void
+    {
+        Notification::fake();
+
+        $owner = User::factory()->create();
+        $admin = User::factory()->create();
+        $team = Team::factory()->create();
+
+        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->members()->attach($admin, ['role' => TeamRole::Admin->value]);
+
+        $this->actingAs($admin);
+
+        Livewire::test('pages::teams.invite-member-modal', ['team' => $team])
+            ->set('inviteEmail', 'invited@example.com')
+            ->set('inviteRole', TeamRole::Owner->value)
+            ->call('createInvitation')
+            ->assertHasErrors(['inviteRole']);
+
+        $this->assertDatabaseCount('team_invitations', 0);
+        Notification::assertNothingSent();
+    }
+
     public function test_team_invitations_can_be_cancelled_by_owner(): void
     {
         $owner = User::factory()->create();
