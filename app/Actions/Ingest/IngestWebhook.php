@@ -44,6 +44,10 @@ class IngestWebhook
             return new IngestResult(413);
         }
 
+        if (! $source->verifier->verifier()->verify($request, $body, $source->verifier_secret)) {
+            return new IngestResult(401);
+        }
+
         $idempotencyKey = $this->idempotencyKey($source, $request, $body);
 
         if (strlen($idempotencyKey) > self::MAX_IDEMPOTENCY_KEY_LENGTH) {

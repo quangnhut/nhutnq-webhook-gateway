@@ -2,6 +2,12 @@
 
 namespace App\Enums;
 
+use App\Verifiers\GithubVerifier;
+use App\Verifiers\HmacSha256Verifier;
+use App\Verifiers\NoneVerifier;
+use App\Verifiers\StripeVerifier;
+use App\Verifiers\WebhookVerifier;
+
 enum SourceVerifier: string
 {
     case None = 'none';
@@ -20,5 +26,18 @@ enum SourceVerifier: string
             self::Stripe => 'Stripe',
             self::Github => 'GitHub',
         };
+    }
+
+    /**
+     * Get the class that checks this verifier's signatures.
+     */
+    public function verifier(): WebhookVerifier
+    {
+        return app(match ($this) {
+            self::None => NoneVerifier::class,
+            self::HmacSha256 => HmacSha256Verifier::class,
+            self::Stripe => StripeVerifier::class,
+            self::Github => GithubVerifier::class,
+        });
     }
 }
