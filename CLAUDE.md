@@ -5,7 +5,7 @@ byte-exact, delivers them to customer endpoints with retries, and lets users
 replay any event. The full plan is in `docs/ROADMAP.md`.
 
 ## Stack
-- PHP 8.3+, Laravel 13, Laravel Sail (Docker)
+- PHP 8.4+, Laravel 13, Laravel Sail (Docker)
 - PostgreSQL (main data), Redis (queues, cache, locks, rate limits)
 - Horizon (queues), Reverb (live updates), Sanctum (API tokens)
 - MongoDB (payload store, Phase 8 only)
