@@ -103,6 +103,10 @@ return [
             'driver' => 'mongodb',
             'dsn' => env('MONGODB_URI', 'mongodb://127.0.0.1:27017'),
             'database' => env('MONGODB_DATABASE', 'laravel'),
+            'options' => [
+                // Fail after 5 seconds when MongoDB is down, instead of the driver's 30.
+                'serverSelectionTimeoutMS' => 5000,
+            ],
         ],
 
         'sqlsrv' => [

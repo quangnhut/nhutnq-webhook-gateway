@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\HealthController;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\SetApiTeam;
 use App\Http\Middleware\SetTeamUrlDefaults;
@@ -18,8 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
-        health: '/up',
         then: function () {
+            Route::get('/up', HealthController::class)->name('health');
             Route::group([], base_path('routes/ingest.php'));
             Route::group([], base_path('routes/dev.php'));
         },

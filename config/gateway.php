@@ -36,6 +36,9 @@ return [
     // API requests each token may make per minute.
     'api_rate_limit_per_minute' => 120,
 
+    // Jobs that may wait, ready to run, in the queues before /up reports the queue as failing.
+    'health_max_queue_backlog' => 10_000,
+
     // Internal hosts that destinations may use when APP_ENV=local, e.g. "laravel.test".
     // Ignored in every other environment.
     'local_allowed_hosts' => array_values(array_filter(explode(',', (string) env('GATEWAY_LOCAL_ALLOWED_HOSTS', '')))),
