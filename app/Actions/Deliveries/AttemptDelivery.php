@@ -3,6 +3,7 @@
 namespace App\Actions\Deliveries;
 
 use App\Enums\DeliveryStatus;
+use App\Jobs\DeliverWebhook;
 use App\Models\Delivery;
 use App\Models\Destination;
 use App\Models\Event;
@@ -12,6 +13,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
@@ -26,6 +28,10 @@ class AttemptDelivery
 
     public function handle(string $deliveryId): void
     {
+        if ($this->overRateLimit($deliveryId)) {
+            return;
+        }
+
         $delivery = $this->claim($deliveryId);
 
         if ($delivery === null) {
@@ -77,6 +83,35 @@ class AttemptDelivery
     }
 
     /**
+     * When the destination has had its requests for this second, queue the delivery again
+     * shortly. This is not an attempt.
+     */
+    private function overRateLimit(string $deliveryId): bool
+    {
+        $delivery = Delivery::query()->with('destination')->find($deliveryId);
+        $limit = $delivery?->destination->rate_limit_per_second;
+
+        if ($delivery === null || $limit === null || ! $this->isSendable($delivery)) {
+            return false;
+        }
+
+        $key = "destination-rate:{$delivery->destination_id}";
+
+        if (RateLimiter::attempt($key, $limit, fn () => true, decaySeconds: 1)) {
+            return false;
+        }
+
+        DeliverWebhook::dispatch($deliveryId)->delay(now()->addSeconds(max(1, RateLimiter::availableIn($key))));
+
+        return true;
+    }
+
+    private function isSendable(Delivery $delivery): bool
+    {
+        return in_array($delivery->status, [DeliveryStatus::Pending, DeliveryStatus::RetryScheduled], true);
+    }
+
+    /**
      * Mark the delivery in flight, unless another worker already has it or it is finished.
      */
     private function claim(string $deliveryId): ?Delivery
@@ -84,7 +119,7 @@ class AttemptDelivery
         return DB::transaction(function () use ($deliveryId) {
             $delivery = Delivery::query()->lockForUpdate()->find($deliveryId);
 
-            if ($delivery === null || ! in_array($delivery->status, [DeliveryStatus::Pending, DeliveryStatus::RetryScheduled], true)) {
+            if ($delivery === null || ! $this->isSendable($delivery)) {
                 return null;
             }
 
