@@ -6,6 +6,8 @@ use App\Concerns\BelongsToTeam;
 use App\Enums\DeliveryStatus;
 use Database\Factories\DeliveryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -102,6 +104,25 @@ class Delivery extends Model
     public function replayedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'replayed_by_user_id');
+    }
+
+    /**
+     * Limit to the deliveries matching the filters of the deliveries page and bulk replays.
+     * Empty filters are ignored; the date range is by creation day, both days included.
+     *
+     * @param  Builder<Delivery>  $query
+     * @param  array{source_id?: string|null, destination_id?: string|null, status?: string|null, from?: string|null, to?: string|null}  $filters
+     */
+    #[Scope]
+    protected function matching(Builder $query, array $filters): void
+    {
+        $query
+            ->when($filters['source_id'] ?? null, fn (Builder $query, string $sourceId) => $query
+                ->whereIn('event_id', Event::query()->select('id')->where('source_id', $sourceId)))
+            ->when($filters['destination_id'] ?? null, fn (Builder $query, string $destinationId) => $query->where('destination_id', $destinationId))
+            ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
+            ->when($filters['from'] ?? null, fn (Builder $query, string $from) => $query->where('created_at', '>=', Carbon::parse($from)->startOfDay()))
+            ->when($filters['to'] ?? null, fn (Builder $query, string $to) => $query->where('created_at', '<=', Carbon::parse($to)->endOfDay()));
     }
 
     /**

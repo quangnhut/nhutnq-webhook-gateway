@@ -26,6 +26,9 @@ return [
     // Waiting deliveries sent per second after a circuit closes, for destinations without a rate limit.
     'circuit_release_per_second' => 5,
 
+    // Most deliveries one bulk replay may send again.
+    'bulk_replay_max_deliveries' => 10_000,
+
     // Internal hosts that destinations may use when APP_ENV=local, e.g. "laravel.test".
     // Ignored in every other environment.
     'local_allowed_hosts' => array_values(array_filter(explode(',', (string) env('GATEWAY_LOCAL_ALLOWED_HOSTS', '')))),
