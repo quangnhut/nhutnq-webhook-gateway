@@ -227,11 +227,11 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 7 — Public API and AI access
 **Goal:** everything in the UI can be done from code.
 
-- [ ] Sanctum API tokens per team with abilities: `read`, `write`, `replay`
-- [ ] REST API under `/api/v1`: sources, destinations, connections (CRUD); events (list, show); deliveries (list, show, replay, cancel); bulk replay (create, show progress)
-- [ ] API resources that never include secrets; consistent error format; cursor pagination
-- [ ] Rate limit the API per token
-- [ ] OpenAPI spec in `docs/openapi.yaml`, checked in CI against the routes
+- [x] Sanctum API tokens per team with abilities: `read`, `write`, `replay`
+- [x] REST API under `/api/v1`: sources, destinations, connections (CRUD); events (list, show); deliveries (list, show, replay, cancel); bulk replay (create, show progress)
+- [x] API resources that never include secrets; consistent error format; cursor pagination
+- [x] Rate limit the API per token
+- [x] OpenAPI spec in `docs/openapi.yaml`, checked in CI against the routes
 - [ ] Optional: an MCP server with `laravel/mcp` exposing read-only tools (`list_failed_deliveries`, `show_event`) plus `replay_delivery`, so an AI assistant can investigate failures. Ask me before adding this package.
 
 **Tests**
