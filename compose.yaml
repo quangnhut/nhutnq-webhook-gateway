@@ -26,6 +26,7 @@ services:
             - pgsql
             - redis
             - mailpit
+            - mongodb
     pgsql:
         image: 'postgres:18-alpine'
         ports:
@@ -73,6 +74,18 @@ services:
             - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
         networks:
             - sail
+    mongodb:
+        image: 'mongodb/mongodb-atlas-local:latest'
+        environment:
+            - 'MONGODB_INITDB_ROOT_USERNAME=${MONGODB_USERNAME:-}'
+            - 'MONGODB_INITDB_ROOT_PASSWORD=${MONGODB_PASSWORD:-}'
+        volumes:
+            - 'sail-mongodb:/data/db'
+            - 'sail-mongodb-config:/data/configdb'
+        ports:
+            - '${FORWARD_MONGODB_PORT:-27017}:27017'
+        networks:
+            - sail
 networks:
     sail:
         driver: bridge
@@ -80,4 +93,8 @@ volumes:
     sail-pgsql:
         driver: local
     sail-redis:
+        driver: local
+    sail-mongodb:
+        driver: local
+    sail-mongodb-config:
         driver: local

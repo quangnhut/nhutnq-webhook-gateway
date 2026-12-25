@@ -8,6 +8,7 @@ test('gateway config has the roadmap defaults', function () {
         'retry_jitter' => 0.2,
         'response_snippet_bytes' => 4096,
         'retention_days' => 30,
+        'payload_store' => 'postgres',
         'circuit_breaker_threshold' => 20,
         'circuit_release_per_second' => 5,
         'bulk_replay_max_deliveries' => 10_000,

@@ -17,8 +17,12 @@ return [
     // How much of a destination's response body each attempt keeps.
     'response_snippet_bytes' => 4096,
 
-    // Days to keep events, deliveries and attempts.
+    // Days to keep events, deliveries and attempts. MongoDB payloads expire through a TTL index made by a
+    // migration: after changing this value, update that index (see the create_payloads_collection migration).
     'retention_days' => 30,
+
+    // Where new event bodies are stored: "postgres" (the events table) or "mongo" (the payloads collection).
+    'payload_store' => env('GATEWAY_PAYLOAD_STORE', 'postgres'),
 
     // Consecutive failures that open a destination's circuit breaker.
     'circuit_breaker_threshold' => 20,
