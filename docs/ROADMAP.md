@@ -72,13 +72,13 @@ any non-final state ──▶ cancelled (by user)
 ## Phase 1 — Domain model and tenancy
 **Goal:** sources, destinations and connections can be managed safely per team.
 
-- [ ] Migrations, models, factories and enums for `sources`, `destinations`, `connections`, `events`, `deliveries`, `delivery_attempts`
-- [ ] A `BelongsToTeam` trait with a global scope and automatic `team_id` on create
-- [ ] Policies for Source, Destination, Connection, Event, Delivery
-- [ ] Web UI (CRUD) for sources, destinations and connections
-- [ ] Show the ingest URL `https://<app>/in/{ingest_token}` on the source page, with a "rotate token" action
-- [ ] Destination signing secret: generated on create (`whsec_` + 32 random bytes, base64), shown once, with a "rotate secret" action that moves the old one to `previous_signing_secret`
-- [ ] Destination URL validated with `SafeUrl` on save
+- [x] Migrations, models, factories and enums for `sources`, `destinations`, `connections`, `events`, `deliveries`, `delivery_attempts`
+- [x] A `BelongsToTeam` trait with a global scope and automatic `team_id` on create
+- [x] Policies for Source, Destination, Connection, Event, Delivery
+- [x] Web UI (CRUD) for sources, destinations and connections
+- [x] Show the ingest URL `https://<app>/in/{ingest_token}` on the source page, with a "rotate token" action
+- [x] Destination signing secret: generated on create (`whsec_` + 32 random bytes, base64), shown once, with a "rotate secret" action that moves the old one to `previous_signing_secret`
+- [x] Destination URL validated with `SafeUrl` on save
 
 **Tests**
 - Team A cannot view, update or delete team B's sources, destinations and connections (one test per resource)
