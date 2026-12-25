@@ -79,11 +79,12 @@ class SafeUrl
     }
 
     /**
-     * Hosts on the developer's machine, such as the Sail container, for testing deliveries by hand.
+     * Internal hosts named in gateway.local_allowed_hosts, such as the Sail container for testing deliveries by
+     * hand, or the receivers of a load test. Never in production.
      */
     private function isAllowedLocally(string $host): bool
     {
-        return app()->isLocal() && in_array($host, config('gateway.local_allowed_hosts'), true);
+        return ! app()->isProduction() && in_array($host, config('gateway.local_allowed_hosts'), true);
     }
 
     private function isPublic(string $address): bool

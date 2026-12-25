@@ -6,7 +6,7 @@ return [
     'max_body_bytes' => 1_048_576,
 
     // Ingest requests each source (ingest token) may send per second before getting 429.
-    'ingest_rate_limit_per_second' => 50,
+    'ingest_rate_limit_per_second' => (int) env('GATEWAY_INGEST_RATE_LIMIT_PER_SECOND', 50),
 
     // Seconds to wait before each retry of a failed delivery.
     'retry_schedule' => [30, 120, 600, 3600, 21600, 86400],
@@ -42,8 +42,8 @@ return [
     // People who may open Horizon and Pulse outside local, by email, e.g. "ops@example.com,dev@example.com".
     'admin_emails' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('GATEWAY_ADMIN_EMAILS', ''))))),
 
-    // Internal hosts that destinations may use when APP_ENV=local, e.g. "laravel.test".
-    // Ignored in every other environment.
+    // Internal hosts that destinations may use outside production, e.g. "laravel.test" in Sail or the
+    // receivers of the load test. Ignored when APP_ENV=production.
     'local_allowed_hosts' => array_values(array_filter(explode(',', (string) env('GATEWAY_LOCAL_ALLOWED_HOSTS', '')))),
 
 ];

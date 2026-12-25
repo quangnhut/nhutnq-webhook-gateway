@@ -240,6 +240,16 @@ return [
             ],
         ],
 
+        // A copy of production, for load tests and staging servers.
+        'staging' => [
+            'routing' => [
+                'maxProcesses' => 3,
+            ],
+            'delivery' => [
+                'maxProcesses' => 10,
+            ],
+        ],
+
         'local' => [
             'routing' => [
                 'maxProcesses' => 1,
