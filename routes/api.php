@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\BulkReplayController;
 use App\Http\Controllers\Api\V1\ConnectionController;
 use App\Http\Controllers\Api\V1\DeliveryController;
 use App\Http\Controllers\Api\V1\DestinationController;
@@ -30,6 +31,7 @@ Route::prefix('v1')
             Route::get('events/{event}', [EventController::class, 'show'])->name('events.show');
             Route::get('deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');
             Route::get('deliveries/{delivery}', [DeliveryController::class, 'show'])->name('deliveries.show');
+            Route::get('bulk-replays/{bulkReplay}', [BulkReplayController::class, 'show'])->name('bulk-replays.show');
         });
 
         Route::middleware('abilities:write')->group(function () {
@@ -47,5 +49,7 @@ Route::prefix('v1')
 
         Route::middleware('abilities:replay')->group(function () {
             Route::post('deliveries/{delivery}/replay', [DeliveryController::class, 'replay'])->name('deliveries.replay');
+            Route::post('bulk-replays', [BulkReplayController::class, 'store'])->name('bulk-replays.store');
+            Route::post('bulk-replays/{bulkReplay}/cancel', [BulkReplayController::class, 'cancel'])->name('bulk-replays.cancel');
         });
     });
