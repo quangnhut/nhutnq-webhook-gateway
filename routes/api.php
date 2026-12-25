@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ConnectionController;
+use App\Http\Controllers\Api\V1\DeliveryController;
 use App\Http\Controllers\Api\V1\DestinationController;
+use App\Http\Controllers\Api\V1\EventController;
 use App\Http\Controllers\Api\V1\SourceController;
 use App\Http\Middleware\SetApiTeam;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +26,10 @@ Route::prefix('v1')
             Route::get('destinations/{destination}', [DestinationController::class, 'show'])->name('destinations.show');
             Route::get('connections', [ConnectionController::class, 'index'])->name('connections.index');
             Route::get('connections/{connection}', [ConnectionController::class, 'show'])->name('connections.show');
+            Route::get('events', [EventController::class, 'index'])->name('events.index');
+            Route::get('events/{event}', [EventController::class, 'show'])->name('events.show');
+            Route::get('deliveries', [DeliveryController::class, 'index'])->name('deliveries.index');
+            Route::get('deliveries/{delivery}', [DeliveryController::class, 'show'])->name('deliveries.show');
         });
 
         Route::middleware('abilities:write')->group(function () {
@@ -36,5 +42,10 @@ Route::prefix('v1')
             Route::post('connections', [ConnectionController::class, 'store'])->name('connections.store');
             Route::patch('connections/{connection}', [ConnectionController::class, 'update'])->name('connections.update');
             Route::delete('connections/{connection}', [ConnectionController::class, 'destroy'])->name('connections.destroy');
+            Route::post('deliveries/{delivery}/cancel', [DeliveryController::class, 'cancel'])->name('deliveries.cancel');
+        });
+
+        Route::middleware('abilities:replay')->group(function () {
+            Route::post('deliveries/{delivery}/replay', [DeliveryController::class, 'replay'])->name('deliveries.replay');
         });
     });
