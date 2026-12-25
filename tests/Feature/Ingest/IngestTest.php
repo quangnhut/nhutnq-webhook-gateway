@@ -144,3 +144,28 @@ test('ingest needs no session or csrf token', function () {
 
     $response->assertStatus(202)->assertCookieMissing(config('session.cookie'));
 });
+
+test('a source over its rate limit gets 429', function () {
+    config(['gateway.ingest_rate_limit_per_second' => 3]);
+    $otherSource = Source::factory()->create();
+
+    foreach (range(1, 3) as $i) {
+        ingest($this->source->ingest_token, "{\"n\":{$i}}")->assertStatus(202);
+    }
+
+    ingest($this->source->ingest_token, '{"n":4}')->assertStatus(429)->assertExactJson(['message' => 'Too many requests.']);
+    ingest($otherSource->ingest_token, '{"n":4}')->assertStatus(202);
+
+    $this->travel(2)->seconds();
+    ingest($this->source->ingest_token, '{"n":5}')->assertStatus(202);
+
+    expect(Event::where('source_id', $this->source->id)->count())->toBe(4);
+});
+
+test('unknown tokens are rate limited too', function () {
+    config(['gateway.ingest_rate_limit_per_second' => 2]);
+
+    ingest('no-such-token', '{}')->assertNotFound();
+    ingest('no-such-token', '{}')->assertNotFound();
+    ingest('no-such-token', '{}')->assertStatus(429);
+});

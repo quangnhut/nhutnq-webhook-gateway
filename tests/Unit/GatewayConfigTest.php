@@ -3,6 +3,7 @@
 test('gateway config has the roadmap defaults', function () {
     expect(config('gateway'))->toBe([
         'max_body_bytes' => 1_048_576,
+        'ingest_rate_limit_per_second' => 50,
         'retry_schedule' => [30, 120, 600, 3600, 21600, 86400],
         'retry_jitter' => 0.2,
         'response_snippet_bytes' => 4096,

@@ -5,6 +5,9 @@ return [
     // Largest webhook body the ingest endpoint accepts (1 MB).
     'max_body_bytes' => 1_048_576,
 
+    // Ingest requests each source (ingest token) may send per second before getting 429.
+    'ingest_rate_limit_per_second' => 50,
+
     // Seconds to wait before each retry of a failed delivery.
     'retry_schedule' => [30, 120, 600, 3600, 21600, 86400],
 

@@ -4,8 +4,11 @@ namespace App\Providers;
 
 use App\Http\Middleware\EnsureTeamMembership;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
@@ -27,6 +30,17 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureTeamMiddleware();
+        $this->configureRateLimiting();
+    }
+
+    /**
+     * Limit ingest requests per ingest token, so unknown tokens are limited too.
+     */
+    protected function configureRateLimiting(): void
+    {
+        RateLimiter::for('ingest', fn (Request $request) => Limit::perSecond(config('gateway.ingest_rate_limit_per_second'))
+            ->by((string) $request->route('token'))
+            ->response(fn () => response()->json(['message' => 'Too many requests.'], 429)));
     }
 
     /**
