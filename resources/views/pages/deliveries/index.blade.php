@@ -299,7 +299,9 @@ new #[Title('Deliveries')] class extends Component {
                                 @endif
                             </flux:table.cell>
                         @endif
-                        <flux:table.cell>{{ $delivery->created_at?->toDateTimeString() }}</flux:table.cell>
+                        <flux:table.cell>
+                            <flux:link :href="route('events.show', $delivery->event)" wire:navigate>{{ $delivery->created_at?->toDateTimeString() }}</flux:link>
+                        </flux:table.cell>
                         <flux:table.cell>{{ $delivery->event->source->name }}</flux:table.cell>
                         <flux:table.cell>{{ $delivery->destination->name }}</flux:table.cell>
                         <flux:table.cell>

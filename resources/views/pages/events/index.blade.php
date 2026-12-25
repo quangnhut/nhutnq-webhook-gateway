@@ -131,7 +131,7 @@ new #[Title('Events')] class extends Component {
                     <flux:table.row :key="$event->id" data-test="event-row">
                         <flux:table.cell>{{ $event->received_at->toDateTimeString() }}</flux:table.cell>
                         <flux:table.cell>
-                            <span class="font-mono text-sm">{{ $event->id }}</span>
+                            <flux:link :href="route('events.show', $event)" wire:navigate class="font-mono text-sm">{{ $event->id }}</flux:link>
                         </flux:table.cell>
                         <flux:table.cell>{{ $event->source->name }}</flux:table.cell>
                         <flux:table.cell>{{ Number::fileSize($event->size_bytes) }}</flux:table.cell>
