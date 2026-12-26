@@ -184,7 +184,7 @@ alias sail='docker compose exec -T -u sail laravel.test'
 ### First-time setup
 
 ```sh
-cp .env.example .env              # then set APP_URL to match APP_PORT (default port 80)
+cp .env.example .env              # if you set APP_PORT, add the port to APP_URL too
 docker compose up -d              # start app, Postgres, Redis, MongoDB, Mailpit
 sail composer install
 sail php artisan key:generate
